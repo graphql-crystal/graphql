@@ -1,4 +1,5 @@
 require "json"
+require "./block_string"
 
 module GraphQL
   module Language
@@ -37,9 +38,9 @@ module GraphQL
       end
 
       def self.generate(node : Field, indent : String = "")
-        out = ""
+        out = indent
         out += "#{node._alias}: " if node._alias
-        out += "#{node.name}"
+        out += node.name
         out += "(#{node.arguments.map { |a| generate(a).as(String) }.join(", ")})" unless node.arguments.empty?
         out += generate_directives(node.directives)
         out += generate_selections(node.selections, indent: indent)
@@ -57,10 +58,7 @@ module GraphQL
       end
 
       def self.generate(node : FragmentSpread, indent : String = "")
-        out = "#{indent}...#{node.name}"
-        unless node.directives.empty?
-          out + " " + node.directives.map { |d| generate(d).as(String) }.join(" ")
-        end
+        "#{indent}...#{node.name}#{generate_directives(node.directives)}"
       end
 
       def self.generate(node : InlineFragment, indent : String = "")
@@ -74,7 +72,7 @@ module GraphQL
       end
 
       def self.generate(node : InputObject, indent : String = "")
-        generate(node.to_h)
+        "{#{node.arguments.map { |a| generate(a).as(String) }.join(", ")}}"
       end
 
       def self.generate(node : ListType, indent : String = "")
@@ -113,13 +111,14 @@ module GraphQL
       end
 
       def self.generate(node : SchemaDefinition, indent : String = "")
-        if (node.query.nil? || node.query == "Query") &&
+        # the names every tool assumes in the absence of a schema definition
+        if node.directives.empty? && node.query == "Query" &&
            (node.mutation.nil? || node.mutation == "Mutation") &&
            (node.subscription.nil? || node.subscription == "Subscription")
           return ""
         end
-        out = "schema {\n"
-        out += "  query: #{node.query}\n" if node.query
+        out = "schema#{generate_directives(node.directives)} {\n"
+        out += "  query: #{node.query}\n"
         out += "  mutation: #{node.mutation}\n" if node.mutation
         out += "  subscription: #{node.subscription}\n" if node.subscription
         out + "}"
@@ -134,14 +133,19 @@ module GraphQL
       def self.generate(node : ObjectTypeDefinition, indent : String = "")
         out = generate_description(node)
         out += "type #{node.name}"
+        out += " implements " + node.interfaces.join(" & ") unless node.interfaces.empty?
         out += generate_directives(node.directives)
-        out += " implements " + node.interfaces.map { |i| i.as(String) }.join(" & ") unless node.interfaces.empty?
         out + generate_field_definitions(node.fields)
       end
 
       def self.generate(node : InputValueDefinition, indent : String = "")
-        out = generate_description(node, indent: indent)
-        out += "#{indent}#{node.name}: #{generate(node.type)}"
+        generate_description(node, indent: indent) + generate_input_value(node, indent: indent)
+      end
+
+      # An argument or input field without its description, which goes on a line
+      # of its own.
+      private def self.generate_input_value(node : InputValueDefinition, indent : String) : String
+        out = "#{indent}#{node.name}: #{generate(node.type)}"
         out += " = #{generate(node.default_value)}" unless node.default_value.nil?
         out + generate_directives(node.directives)
       end
@@ -203,7 +207,7 @@ module GraphQL
         out += " {\n"
         node.fields.each.with_index do |field, i|
           out += generate_description(field, indent: "  ", first_in_block: i == 0)
-          out += "  #{generate(field)}\n"
+          out += "#{generate_input_value(field, indent: "  ")}\n"
         end
         out += "}"
       end
@@ -212,6 +216,7 @@ module GraphQL
         out = generate_description(node)
         out += "directive @#{node.name}"
         out += "(#{node.arguments.map { |a| generate(a).as(String) }.join(", ")})" unless node.arguments.empty?
+        out += " repeatable" if node.repeatable?
         out + " on #{node.locations.join(" | ")}"
       end
 
@@ -261,18 +266,12 @@ module GraphQL
       end
 
       def self.generate_description(node, indent = "", first_in_block = true)
-        return "" unless node_description = node.description
+        return "" unless text = node.description
 
-        description = indent != "" && !first_in_block ? "\n" : ""
-        if node_description.includes?('\n')
-          description += "#{indent}\"\"\""
-          description += node_description.split('\n').map { |s| "#{indent}#{s.strip}" }.join('\n')
-          description += "#{indent}\"\"\"\n"
-        else
-          description += "#{indent}\"#{node_description.gsub("\"", "\\\"")}\"\n"
-        end
-
-        description
+        text = BlockString.normalize(text) if text.includes?('\n') && BlockString.quotable?(text)
+        literal = text.includes?('\n') && BlockString.quotable?(text) ? BlockString.quote(text, indent) : "#{indent}#{text.to_json}"
+        separator = indent != "" && !first_in_block ? "\n" : ""
+        "#{separator}#{literal}\n"
       end
 
       def self.generate_field_definitions(fields, indent : String = "")

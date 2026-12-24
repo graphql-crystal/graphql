@@ -29,6 +29,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   to represent are reported as such
 - Descriptions of a schema definition are no longer attached to the next type;
   a leading `|` and `repeatable` are parsed
+- Printing a document keeps fragment spreads without directives, which used to
+  vanish, and variables inside input objects, which raised `TypeCastError`.
+  Descriptions of input fields are printed once instead of twice, backslashes
+  in descriptions are escaped, multi-line descriptions keep their indentation,
+  and directives of an object type follow its `implements` clause as the
+  grammar requires
 
 ### Changed
 
