@@ -122,10 +122,14 @@ module GraphQL::Internal
     # Whether two lists of arguments say the same, in whatever order.
     private def same_values?(a : Array(Language::Argument), b : Array(Language::Argument)) : Bool
       return false unless a.size == b.size
+      by_name = nil
       a.each_with_index do |argument, i|
         # nearly always in the same order
         other = b[i]
-        other = b.find { |candidate| candidate.name == argument.name } unless other.name == argument.name
+        unless other.name == argument.name
+          by_name ||= b.index_by(&.name)
+          other = by_name[argument.name]?
+        end
         return false unless other && same_value?(argument.value, other.value)
       end
       true

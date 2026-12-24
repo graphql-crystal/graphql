@@ -152,4 +152,13 @@ describe "hostile queries" do
     repeats = "{ " + (0...20_000).join(" ") { |i| "node { a#{i}: name }" } + " }"
     JSON.parse(schema.execute(repeats))["data"]["node"].as_h.size.should eq 20_000
   end
+
+  it "compares the arguments of repeated fields in any order" do
+    arguments = Array.new(20_000) { |i| "a#{i}: 1" }
+    started = Time.utc
+    schema.execute("{ ok(#{arguments.join(" ")}) ok(#{arguments.reverse.join(" ")}) }")
+      .should contain "unknown argument a0 on field ok"
+    # quadratic, it takes several seconds
+    (Time.utc - started).should be < 1.second
+  end
 end
