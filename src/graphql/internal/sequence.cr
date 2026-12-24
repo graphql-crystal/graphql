@@ -90,7 +90,7 @@ module GraphQL::Internal
 
     # A stretch of the response that is written on its own.
     private class Part
-      getter response = Response.new(128)
+      getter response = Response.new
 
       def initialize(@done : Channel(Bool | ::Exception)? = nil)
       end

@@ -26,7 +26,8 @@ module GraphQL::Internal
     @buffer : UInt8*
     @builder : JSON::Builder?
 
-    def initialize(@capacity : Int32 = 512)
+    # Most of the cost of a small response is that of its first buffer.
+    def initialize(@capacity : Int32 = 128)
       @buffer = GC.malloc_atomic(@capacity).as(UInt8*)
     end
 

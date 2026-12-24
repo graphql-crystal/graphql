@@ -95,6 +95,12 @@ module GraphQL::Internal
         {% elsif exact.annotation(::GraphQL::InputObject) %}
           return T._graphql_new(value) if value.is_a?(Language::InputObject)
         {% elsif T < ::GraphQL::ScalarType && T.name.starts_with?("GraphQL::Scalars::") %}
+          {% if T == ::GraphQL::Scalars::ID && T.class.methods.select { |method| method.name == "from_json" }.all?(&.annotation(::GraphQL::Scalars::BuiltIn)) %}
+            case value
+            when String          then return T.new(value)
+            when Int32, ::BigInt then return T.new(value.to_s)
+            end
+          {% end %}
           case value
           when String, Int32, Float64, Bool, ::BigInt
             return T.from_json(json(value))

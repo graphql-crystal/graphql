@@ -21,7 +21,7 @@ module GraphQL::Internal
     private NOTHING = Extent.new(0_i64, 0)
 
     # The extent of each fragment seen so far, nil while it is being measured.
-    @extents = {} of String => Extent?
+    @extents : Hash(String, Extent?)?
 
     # Without `variables` the selections are known not to refer to any.
     def initialize(@fragments : Hash(String, Language::FragmentDefinition), @variables : Variables?, @max_depth : Int32)
@@ -70,9 +70,10 @@ module GraphQL::Internal
       return NOTHING unless fragment = @fragments[spread.name]?
       spread.fragment = fragment
 
-      extent = @extents.fetch(spread.name) do
-        @extents[spread.name] = nil
-        @extents[spread.name] = walk(fragment.selections, level)
+      extents = @extents ||= {} of String => Extent?
+      extent = extents.fetch(spread.name) do
+        extents[spread.name] = nil
+        extents[spread.name] = walk(fragment.selections, level)
       end
 
       if extent.nil?

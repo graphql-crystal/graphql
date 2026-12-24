@@ -97,6 +97,17 @@ describe "fragments" do
     ).to_json
   end
 
+  it "merges fields no matter how many others are selected" do
+    [15, 16, 17, 40].each do |count|
+      keys = Array.new(count) { |i| "h#{i}" }
+      names = keys.join(" ") { |key| %(#{key}: human(id: "1000") { name }) }
+      planets = keys.reverse.join(" ") { |key| %(#{key}: human(id: "1000") { homePlanet }) }
+
+      human = {"name" => "Luke Skywalker", "homePlanet" => "Tatooine"}
+      schema.execute("{ #{names} #{planets} }").should eq({"data" => keys.to_h { |key| {key, human} }}.to_json)
+    end
+  end
+
   it "reports different fields that share a response key" do
     schema.execute(%(
       {

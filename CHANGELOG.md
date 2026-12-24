@@ -136,9 +136,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Responses are written into a single buffer, and what a selection set comes to
-  is worked out once per type of object instead of for every object. Together
-  with a faster lexer, the benchmark reports 1.3 to 5 times the throughput and
-  6 to 80 percent fewer bytes per request across its scenarios, on top of what
+  is worked out once per type of object instead of for every object. The lexer
+  is faster, `ID` arguments are no longer converted to JSON and back, and small
+  queries allocate less. The benchmark reports 2 to 5 times the throughput and
+  45 to 80 percent fewer bytes per request across its scenarios, on top of what
   the following entry says
 - Fewer allocations per request: positions for error locations are derived
   on demand, nodes without arguments or directives share empty arrays, plain

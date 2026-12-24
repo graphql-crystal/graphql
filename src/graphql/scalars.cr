@@ -4,9 +4,9 @@ require "./scalar_type"
 
 module GraphQL::Scalars
   # :nodoc:
-  # Marks the library's own version of `to_json`, which is not called: what it
-  # writes goes straight into the response. An application that reopens a
-  # scalar to replace the method drops the mark with it.
+  # Marks the library's own version of a method that converts from or to JSON,
+  # which is not called where the same can be had without JSON. An application
+  # that reopens a scalar to replace the method drops the mark with it.
   annotation BuiltIn
   end
 
@@ -73,6 +73,7 @@ module GraphQL::Scalars
   record ID, value : ::String do
     include GraphQL::ScalarType
 
+    @[BuiltIn]
     def self.from_json(string_or_io)
       pull = JSON::PullParser.new(string_or_io)
       case pull.kind

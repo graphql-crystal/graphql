@@ -7,17 +7,21 @@ module GraphQL::Internal
   # share a response key become one field, as the spec's CollectFields and
   # MergeSelectionSets require.
   class FieldCollector
+    # Up to this many fields, comparing the keys of all of them takes less time
+    # than an index.
+    private MAX_UNINDEXED = 16
+
     getter fields = [] of Language::Field
 
-    # Response key => index in `fields`.
-    @positions = {} of String => Int32
+    # Response key => index in `fields`, if there are many.
+    @positions : Hash(String, Int32)?
 
     # Fields made from several selections. They are copies, because the nodes
     # belong to the query and are resolved again for every other object.
-    @merged = Set(String).new
+    @merged : Set(String)?
 
     # Every fragment is applied once, however often it is spread.
-    @visited = Set(String).new
+    @visited : Set(String)?
 
     # `abstract_types` are the interfaces and unions of the type `type`.
     def initialize(@type : String, @abstract_types : Array(String), @errors : Array(Error))
@@ -44,16 +48,15 @@ module GraphQL::Internal
         @errors << Error.new("no fragment #{name}", name, selection)
       elsif selection.recursive?
         @errors << Error.new("fragment #{name} spreads itself", name, selection)
-      elsif !@visited.includes?(name)
-        @visited << name
+      elsif (@visited ||= Set(String).new).add?(name)
         collect(fragment.selections) if applies_to?(fragment.type)
       end
     end
 
     private def add(key : String, selection : Language::Field) : Nil
-      position = @positions[key]?
+      position = position(key)
       if position.nil?
-        @positions[key] = @fields.size
+        @positions.try &.[]=(key, @fields.size)
         @fields << selection
         return
       end
@@ -66,14 +69,23 @@ module GraphQL::Internal
 
       return if selection.selections.empty?
 
-      unless @merged.includes?(key)
-        @merged << key
+      if (@merged ||= Set(String).new).add?(key)
         field = field.dup
         field.selections = field.selections.dup
         field._graphql_plan = nil
         @fields[position] = field
       end
       field.selections.concat(selection.selections)
+    end
+
+    # The index in `fields` of the one with the response key `key`.
+    private def position(key : String) : Int32?
+      if @fields.size <= MAX_UNINDEXED
+        return @fields.index { |field| (field._alias || field.name) == key }
+      end
+
+      positions = @positions ||= @fields.each_with_index.to_h { |field, i| {field._alias || field.name, i} }
+      positions[key]?
     end
 
     # Evaluates `@skip` and `@include` on a selection. A malformed directive
