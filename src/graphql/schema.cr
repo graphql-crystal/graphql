@@ -3,6 +3,7 @@ require "./query_type"
 require "./mutation_type"
 require "./subscription_type"
 require "./subscription"
+require "./internal/preparation"
 
 module GraphQL
   class Schema
@@ -10,127 +11,6 @@ module GraphQL
     @query : QueryType
     @mutation : MutationType?
     @subscription : SubscriptionType?
-
-    # convert JSON value to FValue
-    private def to_fvalue(any : JSON::Any) : Language::FValue
-      case raw = any.raw
-      when Int64
-        if Int32::MIN <= raw <= Int32::MAX
-          raw.to_i32.as(Language::FValue)
-        else
-          BigInt.new(raw).as(Language::FValue)
-        end
-      when Hash
-        args = raw.map do |key, value|
-          Language::Argument.new(key, to_fvalue(value))
-        end
-        Language::InputObject.new(args)
-      when Array
-        raw.map do |value|
-          to_fvalue(value)
-        end
-      else
-        raw.as(Language::FValue)
-      end
-    end
-
-    # Resolves the value of every variable the operation declares: the value
-    # sent by the client, else the default from the declaration, else `nil`
-    # for nullable variables. Variables the operation uses without declaring
-    # them are looked up directly in `variables` when substituted.
-    private def resolve_variables(operation : Language::OperationDefinition, variables : Hash(String, JSON::Any)?, errors) : Hash(String, Language::FValue)
-      return EMPTY_VARIABLES if operation.variables.empty?
-
-      resolved = Hash(String, Language::FValue).new
-
-      operation.variables.each do |definition|
-        name = definition.name
-        if variables && variables.has_key?(name)
-          begin
-            resolved[name] = to_fvalue(variables[name])
-          rescue ex
-            errors << Error.new("invalid value for variable #{name}: #{ex.message}")
-            resolved[name] = nil
-          end
-        elsif !definition.default_value.nil?
-          resolved[name] = definition.default_value
-        elsif definition.type.is_a?(Language::NonNullType)
-          errors << Error.new("missing required variable #{name}")
-          resolved[name] = nil
-        else
-          resolved[name] = nil
-        end
-      end
-
-      resolved
-    end
-
-    private def variable_value(identifier : Language::VariableIdentifier, resolved, variables, errors) : Language::FValue
-      name = identifier.name
-      if resolved.has_key?(name)
-        resolved[name]
-      elsif variables && variables.has_key?(name)
-        begin
-          to_fvalue(variables[name])
-        rescue ex
-          errors << Error.new("invalid value for variable #{name}: #{ex.message}")
-          nil
-        end
-      else
-        errors << Error.new("missing variable #{name}")
-        nil
-      end
-    end
-
-    private def substitute_variables(node, resolved, variables, errors)
-      case node
-      when Language::Argument
-        case value = node.value
-        when Language::VariableIdentifier
-          node.value = variable_value(value, resolved, variables, errors)
-        when Array
-          value.each_with_index do |val, i|
-            case val
-            when Language::VariableIdentifier
-              value[i] = variable_value(val, resolved, variables, errors)
-            else
-              substitute_variables(val, resolved, variables, errors)
-            end
-          end
-        when Language::InputObject
-          value.arguments.each do |arg|
-            substitute_variables(arg, resolved, variables, errors)
-          end
-        end
-      when Language::InputObject
-        node.arguments.each do |arg|
-          substitute_variables(arg, resolved, variables, errors)
-        end
-      end
-    end
-
-    # Counts the fields an operation selects, following fragment spreads and
-    # inline fragments. Cyclic fragments are counted once; execution reports
-    # them as errors.
-    private def complexity(selections : Array(Language::Selection), fragments : Array(Language::FragmentDefinition), visited = [] of String) : Int32
-      selections.sum do |selection|
-        case selection
-        when Language::Field
-          1 + complexity(selection.selections, fragments, visited)
-        when Language::FragmentSpread
-          fragment = fragments.find { |f| f.name == selection.name }
-          if fragment.nil? || visited.includes?(selection.name)
-            0
-          else
-            complexity(fragment.selections, fragments, visited + [selection.name])
-          end
-        when Language::InlineFragment
-          complexity(selection.selections, fragments, visited)
-        else
-          0
-        end
-      end
-    end
 
     # `data` is null when a non-null root field failed to resolve.
     private def write_data(json : JSON::Builder, errors, result : ObjectType::JSONFragment) : Nil
@@ -143,9 +23,6 @@ module GraphQL
         end
       end
     end
-
-    # For operations that declare no variables; never mutated.
-    EMPTY_VARIABLES = {} of String => Language::FValue
 
     def initialize(@query : QueryType, @mutation : MutationType? = nil, @subscription : SubscriptionType? = nil)
       @document = @query._graphql_document
@@ -178,6 +55,7 @@ module GraphQL
       first_operation = nil
       named_operation = nil
       operation_count = 0
+      fragments = {} of String => Language::FragmentDefinition
 
       document.definitions.each do |definition|
         case definition
@@ -187,6 +65,8 @@ module GraphQL
           named_operation = definition if operation_name && definition.name == operation_name
         when Language::FragmentDefinition
           context.fragments << definition
+          name = definition.name
+          fragments[name] = definition if name && !fragments.has_key?(name)
         end
       end
 
@@ -205,18 +85,17 @@ module GraphQL
                     return
                   end
 
-      # a query without a `$` cannot reference a variable
-      if query.includes?('$')
-        resolved = resolve_variables(operation, variables, errors)
-        substitute = ->(node : Language::ASTNode) {
-          substitute_variables(node, resolved, variables, errors) if node.is_a?(Language::Argument)
-          nil
-        }
-        operation.visit(substitute)
-        context.fragments.each &.visit(substitute)
+      # a query without a `$` cannot refer to a variable
+      values = Internal::Variables.new(operation.variables, variables, errors) if query.includes?('$')
+
+      begin
+        context.complexity = Internal::Preparation.new(fragments, values, context.max_depth).run(operation)
+      rescue Internal::Preparation::TooDeep
+        errors.clear
+        errors << Error.new("query nesting depth exceeds #{context.max_depth}")
+        return
       end
 
-      context.complexity = complexity(operation.selections, context.fragments)
       if (max = context.max_complexity) && context.complexity > max
         errors << Error.new("operation complexity #{context.complexity} exceeds the maximum of #{max}")
       end

@@ -652,11 +652,14 @@ class GraphQL::Language::ParserContext
   end
 
   private def parse_variable_definition : Language::VariableDefinition
-    Language::VariableDefinition.new(
-      name: parse_variable.name,
-      type: advance_through_colon_and_parse_type || raise(ParserError.new("Expected a type")),
-      default_value: Language.to_fvalue(get_default_constant_value),
-    )
+    name = parse_variable.name
+    type = advance_through_colon_and_parse_type
+    has_default = peek(Token::Kind::EQUALS)
+    default_value = Language.to_fvalue(get_default_constant_value)
+
+    definition = Language::VariableDefinition.new(name, type, default_value)
+    definition.null_default = has_default && default_value.nil?
+    definition
   end
 
   private def parse_variable_definitions : Array(Language::VariableDefinition)

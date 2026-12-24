@@ -103,6 +103,13 @@ module GraphQL
     class VariableDefinition < ASTNode
       values({name: String, type: Type, default_value: FValue})
 
+      # Whether the default is an explicit `null`, as opposed to no default.
+      property? null_default = false
+
+      def default_value? : Bool
+        null_default? || !default_value.nil?
+      end
+
       def children
         [type]
       end
@@ -114,6 +121,13 @@ module GraphQL
 
     class Argument < ASTNode
       values({name: String, value: ArgumentValue})
+
+      # Whether the value is a variable the request gave no value. Such an
+      # argument counts as not given, so that its default applies, unlike one
+      # that is null. Only meaningful once variables are filled in.
+      def omitted? : Bool
+        value.is_a?(VariableIdentifier)
+      end
 
       def to_value
         value
@@ -289,6 +303,14 @@ module GraphQL
     # Application of a named fragment in a selection
     class FragmentSpread < ASTNode
       values({name: String, directives: Array(Directive)})
+
+      # :nodoc:
+      # The fragment `name` refers to, filled in before execution.
+      property fragment : FragmentDefinition?
+
+      # :nodoc:
+      # Whether following this spread would lead back to it.
+      property? recursive = false
 
       def children
         [directives]

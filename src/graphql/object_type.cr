@@ -2,6 +2,7 @@ require "./error"
 require "./language"
 require "./scalar_type"
 require "./internal/convert_value"
+require "./internal/field_collector"
 
 module GraphQL::ObjectType
   # :nodoc:
@@ -264,8 +265,13 @@ module GraphQL::ObjectType
           {{ arg.name }}: begin
             if context.is_a? {{ arg.restriction.id }}
               context
-            elsif (fa = field.arguments.find { |a| a.name == {{ gql_name }} }) && !fa.value.nil?
+            elsif (fa = ::GraphQL::Internal.find_argument(field.arguments, {{ gql_name }})) && !fa.value.nil?
               GraphQL::Internal.convert_value {{ type }}, fa.value, {{ gql_name.id }}
+            {% if arg.restriction.resolve.nilable? && !arg.default_value.is_a?(Nop) %}
+            elsif fa
+              # an explicit null, which a default does not replace
+              nil
+            {% end %}
             else
               {% if !arg.default_value.is_a?(Nop) %}
                 {{ arg.default_value }}.as({{ arg.restriction.id }})
@@ -479,91 +485,13 @@ module GraphQL::ObjectType
   end
 
   # :nodoc:
-  # Evaluates `@skip` and `@include` on a selection. A malformed directive
-  # (the spec requires `if: Boolean!`) is reported under `path` and the
-  # selection is skipped.
-  private def _graphql_skip?(selection : ::GraphQL::Language::ASTNode, directives : Array(::GraphQL::Language::Directive), path : Array(String | Int32)?, errors : Array(::GraphQL::Error)) : Bool
-    skip = false
-
-    directives.each do |directive|
-      unless directive.name == "skip" || directive.name == "include"
-        errors << ::GraphQL::Error.new("unknown directive @#{directive.name}", path, selection)
-        return true
-      end
-
-      arg = directive.arguments.find { |a| a.name == "if" }
-      if arg.nil?
-        errors << ::GraphQL::Error.new("directive @#{directive.name} requires argument if", path, selection)
-        return true
-      end
-
-      value = arg.value
-      unless value.is_a?(Bool)
-        errors << ::GraphQL::Error.new("argument if of directive @#{directive.name} must be a Boolean", path, selection)
-        return true
-      end
-
-      skip ||= directive.name == "skip" ? value : !value
-    end
-
-    skip
+  # The fields `selections` selects on this object, see `FieldCollector`.
+  protected def _graphql_collect_fields(selections : Array(::GraphQL::Language::Selection), errors : Array(::GraphQL::Error)) : Array(::GraphQL::Language::Field)
+    collector = ::GraphQL::Internal::FieldCollector.new(_graphql_type, _graphql_abstract_types, errors)
+    collector.collect(selections)
+    collector.fields
   end
 
-  # :nodoc:
-  # A fragment applies to objects of the type it was declared on, and to
-  # objects implementing that interface or belonging to that union. An
-  # absent condition (`... { }`) always applies.
-  private def _graphql_type_condition_matches?(type : ::GraphQL::Language::Type?) : Bool
-    case type
-    when Nil                           then true
-    when ::GraphQL::Language::TypeName then type.name == _graphql_type || _graphql_abstract_types.includes?(type.name)
-    else                                    false
-    end
-  end
-
-  # :nodoc:
-  # Collects the fields selected by `selections` in query order, following
-  # fragment spreads and inline fragments. Fields that share a response key
-  # are merged into one entry, as the spec's CollectFields requires.
-  private def _graphql_collect_fields(context, selections : Array(::GraphQL::Language::Selection), fields : Array(::GraphQL::Language::Field), errors : Array(::GraphQL::Error), visited_fragments = [] of String) : Nil
-    selections.each do |selection|
-      case selection
-      when ::GraphQL::Language::Field
-        path = selection._alias || selection.name
-        next if _graphql_skip?(selection, selection.directives, [path] of String | Int32, errors)
-        if index = fields.index { |f| (f._alias || f.name) == path }
-          next if selection.selections.empty?
-          merged = fields[index].dup
-          merged.selections = fields[index].selections + selection.selections
-          fields[index] = merged
-        else
-          fields << selection
-        end
-      when ::GraphQL::Language::FragmentSpread
-        next if _graphql_skip?(selection, selection.directives, [selection.name] of String | Int32, errors)
-        if visited_fragments.includes?(selection.name)
-          errors << ::GraphQL::Error.new("fragment #{selection.name} spreads itself", selection.name, selection)
-        elsif fragment = context.fragments.find { |f| f.name == selection.name }
-          next unless _graphql_type_condition_matches?(fragment.type)
-          _graphql_collect_fields(context, fragment.selections, fields, errors, visited_fragments + [selection.name])
-        else
-          errors << ::GraphQL::Error.new("no fragment #{selection.name}", selection.name, selection)
-        end
-      when ::GraphQL::Language::InlineFragment
-        next if _graphql_skip?(selection, selection.directives, nil, errors)
-        next unless _graphql_type_condition_matches?(selection.type)
-        _graphql_collect_fields(context, selection.selections, fields, errors, visited_fragments)
-      else
-        # this never happens, only required due to Selection being turned into ASTNode
-        # https://crystal-lang.org/reference/1.3/syntax_and_semantics/virtual_and_abstract_types.html
-        raise ::GraphQL::TypeError.new("invalid selection type")
-      end
-    end
-  end
-
-  # :nodoc:
-  # With `serial` each field is fully resolved before the next one starts,
-  # as the spec requires for the root fields of a mutation.
   # :nodoc:
   # Whether `selections` can be used as the field list as is: only fields,
   # no directives, no two fields sharing a response key. Most selection
@@ -584,15 +512,12 @@ module GraphQL::ObjectType
     true
   end
 
+  # :nodoc:
+  # With `serial` each field is fully resolved before the next one starts,
+  # as the spec requires for the root fields of a mutation.
   protected def _graphql_resolve(context, selections : Array(::GraphQL::Language::Selection), json : JSON::Builder, serial : Bool = false) : Array(::GraphQL::Error)
     errors = [] of ::GraphQL::Error
-    fields = if _graphql_plain_fields?(selections)
-               selections
-             else
-               collected = [] of ::GraphQL::Language::Field
-               _graphql_collect_fields(context, selections, collected, errors)
-               collected
-             end
+    fields = _graphql_plain_fields?(selections) ? selections : _graphql_collect_fields(selections, errors)
 
     return _graphql_resolve_sequentially(context, fields, json, errors) if serial || context.max_concurrency == 0
 

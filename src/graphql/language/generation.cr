@@ -100,9 +100,7 @@ module GraphQL
 
       def self.generate(node : VariableDefinition)
         out = "$#{node.name}: #{generate(node.type)}"
-        unless node.default_value.nil?
-          out += " = #{generate(node.default_value)}"
-        end
+        out += " = #{generate(node.default_value)}" if node.default_value?
         out
       end
 

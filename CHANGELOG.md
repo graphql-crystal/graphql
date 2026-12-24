@@ -36,6 +36,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and directives of an object type follow its `implements` clause as the
   grammar requires
 
+- A fragment that spreads itself below a field, `fragment F on User { friends {
+  ...F } }`, is reported as an error. It used to recurse until the stack
+  overflowed, which kills the process
+- `max_depth` applies to the query with its fragments expanded. Fragments that
+  nest within the limit one by one could still overflow the stack together
+- A fragment is applied to an object once, as the spec requires, however often
+  it is spread. A query of a few hundred bytes could keep the server busy
+  forever by spreading each fragment twice in the previous one. Counting an
+  operation's fields for `max_complexity` had the same problem, and both now
+  take time proportional to the size of the query
+- An explicit `null`, literal or in a variable, reaches a nilable argument or
+  input field as `nil`. The default value used to replace it, so clients had no
+  way to unset a value. A variable the client leaves out still counts as not
+  given, and the default applies
+- `null` for a variable of a non-null type is rejected before execution
+- Variables are filled in at any depth of a list. `[[$a]]` failed with "bad
+  type for argument"
+- Variables of fragments the operation does not use no longer fail the request
+- Fields that share a response key but differ in name or arguments are reported
+  as an error instead of silently answering with the first one
+
 ### Changed
 
 - Fewer allocations per request: positions for error locations are derived

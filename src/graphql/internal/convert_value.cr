@@ -1,4 +1,12 @@
+require "../language"
+
 module GraphQL::Internal
+  # The argument called `name`, unless the request gives it no value.
+  def self.find_argument(arguments : Array(Language::Argument), name : String) : Language::Argument?
+    argument = arguments.find { |a| a.name == name }
+    argument unless argument && argument.omitted?
+  end
+
   # Converts a parsed argument value into the Crystal type `t`. `name` is
   # the argument's GraphQL name, used in error messages.
   macro convert_value(t, value, name)

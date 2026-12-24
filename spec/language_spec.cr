@@ -47,7 +47,7 @@ end
 describe GraphQL::Language::Generation do
   it "prints queries" do
     query = <<-GRAPHQL
-      query Q($a: Int = 1, $l: [[Int!]] = [[1], []]) @d(x: 1.5) {
+      query Q($a: Int = 1, $l: [[Int!]] = [[1], []], $n: Int = null) @d(x: 1.5) {
         a: f(s: "x\\"y\\\\z", i: {x: $a, l: [$a, [E, {y: null}]]}) {
           ...F
           ...G @skip(if: true)

@@ -11,8 +11,7 @@ module GraphQL::SubscriptionType
   # subscription that is already closed.
   def _graphql_subscribe(context, selections : Array(::GraphQL::Language::Selection)) : ::GraphQL::Subscription
     errors = [] of ::GraphQL::Error
-    fields = [] of ::GraphQL::Language::Field
-    _graphql_collect_fields(context, selections, fields, errors)
+    fields = _graphql_collect_fields(selections, errors)
 
     return ::GraphQL::Subscription.failed(errors) unless errors.empty?
 

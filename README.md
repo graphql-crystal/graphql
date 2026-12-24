@@ -153,8 +153,9 @@ no data. After execution, `context.complexity` holds the count.
 
 Nesting depth is limited separately. Selection sets, lists and input objects
 may nest `max_depth` levels, 100 by default, and a deeper query is rejected
-while parsing. Real queries rarely pass twenty levels; the limit exists so a
-hostile query cannot exhaust the stack:
+before any resolver runs. A fragment counts wherever it is spread, like the
+inline fragment that could stand in its place. Real queries rarely pass twenty
+levels; the limit exists so a hostile query cannot exhaust the stack:
 
 ```crystal
 context.max_depth = 30
@@ -597,3 +598,7 @@ end
 
 Field arguments are automatically resolved. A type with a default value becomes
 optional. A nilable type is also considered a optional type.
+
+The default applies when the client does not send the argument, or sends a
+variable it gave no value. An explicit `null` is not replaced by the default:
+given `limit : Int32? = 10`, the query `posts(limit: null)` passes `nil`.

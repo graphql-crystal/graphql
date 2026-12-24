@@ -60,6 +60,70 @@ describe "fragments" do
     ).to_json
   end
 
+  it "merges any number of selections of a field, in order" do
+    schema.execute(%(
+      {
+        human(id: "1000") { name }
+        human(id: "1000") { id }
+        ... { human(id: "1000") { name homePlanet } }
+        han: human(id: "1002") { name }
+        human(id: "1000") { __typename }
+      }
+    )).should eq (
+      {
+        "data" => {
+          "human" => {"name" => "Luke Skywalker", "id" => "1000", "homePlanet" => "Tatooine", "__typename" => "Human"},
+          "han"   => {"name" => "Han Solo"},
+        },
+      }
+    ).to_json
+  end
+
+  it "keeps selections apart for objects of different types" do
+    # the merged selection of `human` must not leak into the query itself
+    schema.execute(%(
+      {
+        a: human(id: "1000") { ...F ...F ... on Human { name } }
+        b: human(id: "1003") { ...F }
+      }
+      fragment F on Human { name homePlanet }
+    )).should eq (
+      {
+        "data" => {
+          "a" => {"name" => "Luke Skywalker", "homePlanet" => "Tatooine"},
+          "b" => {"name" => "Leia Organa", "homePlanet" => "Alderaan"},
+        },
+      }
+    ).to_json
+  end
+
+  it "reports different fields that share a response key" do
+    schema.execute(%(
+      {
+        x: human(id: "1000") { name }
+        x: humans { name }
+      }
+    )).should eq (
+      {
+        "data"   => {"x" => {"name" => "Luke Skywalker"}},
+        "errors" => [{
+          "message"   => "fields with the response key x must have the same name and arguments",
+          "locations" => [{"line" => 4, "column" => 9}],
+          "path"      => ["x"],
+        }],
+      }
+    ).to_json
+  end
+
+  it "reports a response key shared by a field with different arguments" do
+    JSON.parse(schema.execute(%({ human(id: "1000") { name } human(id: "1002") { name } })))["errors"].size.should eq 1
+    # equal values are the same argument, wherever they come from
+    schema.execute(
+      %(query ($id: String!) { human(id: "1000") { name } human(id: $id) { id } }),
+      {"id" => JSON::Any.new("1000")}
+    ).should eq ({"data" => {"human" => {"name" => "Luke Skywalker", "id" => "1000"}}}).to_json
+  end
+
   it "skips fragment spreads with directives" do
     schema.execute(%(
       query ($skip: Boolean!) {
