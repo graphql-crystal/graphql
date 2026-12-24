@@ -14,9 +14,12 @@ module GraphQL
   #
   # Every subscriber channel buffers `buffer` values. A subscriber that has
   # not drained its buffer misses the next value rather than blocking the
-  # publisher and every other subscriber. Closed channels are dropped on the
-  # next publish.
+  # publisher and every other subscriber. Closed channels are dropped sooner
+  # or later, as others subscribe or publish.
   class Broadcast(T)
+    # Number of subscribers at which to look for closed ones.
+    @sweep_at = 16
+
     def initialize(@buffer : Int32 = 16)
       @subscribers = [] of Channel(T)
       @mutex = Mutex.new
@@ -24,7 +27,14 @@ module GraphQL
 
     def subscribe : Channel(T)
       channel = Channel(T).new(@buffer)
-      @mutex.synchronize { @subscribers << channel }
+      @mutex.synchronize do
+        if @subscribers.size >= @sweep_at
+          @subscribers.reject! &.closed?
+          # at least as many calls until the next time, so each stays cheap
+          @sweep_at = Math.max(16, @subscribers.size * 2)
+        end
+        @subscribers << channel
+      end
       channel
     end
 

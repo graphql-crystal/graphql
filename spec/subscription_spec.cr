@@ -112,6 +112,38 @@ describe "subscriptions" do
   end
 end
 
+module SubscriptionFixture
+  # Lets exceptions bubble up instead of reporting them in the response.
+  class RaisingContext < GraphQL::Context
+    def handle_exception(ex : ::Exception) : String?
+      raise ex
+    end
+  end
+end
+
+describe "subscriptions with a context that lets exceptions bubble up" do
+  schema = GraphQL::Schema.new(SubscriptionFixture::Query.new, SubscriptionFixture::Mutation.new, SubscriptionFixture::Subscription.new)
+
+  it "tells the subscriber that the stream has failed" do
+    before = SubscriptionFixture::MESSAGES.size
+    subscription = schema.subscribe(%(subscription { messageAdded { boom } }), context: SubscriptionFixture::RaisingContext.new)
+    schema.execute(%(mutation { post(text: "hi") }))
+
+    # the fiber ends with the exception, which Crystal prints
+    original = STDERR.dup
+    File.open(File::NULL, "w") { |null| STDERR.reopen(null) }
+    begin
+      drain(subscription).should eq [
+        {"errors" => [{"message" => "subscription failed", "locations" => [{"line" => 1, "column" => 16}], "path" => ["messageAdded"]}]}.to_json,
+      ]
+      Fiber.yield
+    ensure
+      STDERR.reopen(original)
+    end
+    SubscriptionFixture::MESSAGES.size.should eq before
+  end
+end
+
 describe GraphQL::Broadcast do
   it "delivers to every subscriber and drops closed ones" do
     broadcast = GraphQL::Broadcast(Int32).new
@@ -139,5 +171,15 @@ describe GraphQL::Broadcast do
     slow.receive.should eq 1
     broadcast.publish(3)
     slow.receive.should eq 3
+  end
+
+  it "does not hold on to closed subscribers when nothing is published" do
+    broadcast = GraphQL::Broadcast(Int32).new
+    keep = broadcast.subscribe
+    1000.times { broadcast.subscribe.close }
+    broadcast.@subscribers.size.should be < 50
+    broadcast.size.should eq 1
+    broadcast.publish(1)
+    keep.receive.should eq 1
   end
 end

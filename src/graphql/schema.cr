@@ -113,18 +113,32 @@ module GraphQL
 
       if operation && operation.operation_type != "subscription"
         errors << Error.new("#{operation.operation_type} operations must be run with Schema#execute")
+      elsif operation && (subscription = start(operation, context, errors))
+        return subscription
       end
 
-      subscription = @subscription
-      if subscription.nil?
-        errors << Error.new("subscription operations are not supported")
-      end
+      Subscription.failed(errors)
+    end
 
-      if operation && subscription && errors.empty?
-        subscription._graphql_subscribe(context, operation.selections)
+    private def start(operation : Language::OperationDefinition, context, errors : Array(Error)) : Subscription?
+      if root = @subscription
+        root._graphql_subscribe(context, operation.selections, errors)
       else
-        Subscription.failed(errors)
+        errors << Error.new("subscription operations are not supported")
+        nil
       end
+    end
+
+    # :nodoc:
+    # Runs the operation a request selects, whatever its type. Returns the
+    # response, the running subscription, or why the request cannot be run.
+    def _graphql_run(query : String, variables : Hash(String, JSON::Any)?, operation_name : String?, context) : String | Subscription | Array(Error)
+      errors = [] of GraphQL::Error
+      return errors unless operation = prepare(query, variables, operation_name, context, errors)
+      return start(operation, context, errors) || errors if operation.operation_type == "subscription"
+
+      response = String.build { |io| respond(io, operation, context, errors) }
+      response.starts_with?(%({"errors":)) ? errors : response
     end
 
     def execute(query : String, variables : Hash(String, JSON::Any)? = nil, operation_name : String? = nil, context = Context.new) : String
@@ -136,22 +150,30 @@ module GraphQL
     def execute(io : IO, query : String, variables : Hash(String, JSON::Any)? = nil, operation_name : String? = nil, context = Context.new) : Nil
       errors = [] of GraphQL::Error
       operation = prepare(query, variables, operation_name, context, errors)
+      respond(io, operation, context, errors)
+    end
 
+    # Resolves `operation`, if there is one to run, and writes the response.
+    private def respond(io : IO, operation : Language::OperationDefinition?, context, errors : Array(Error)) : Nil
       JSON.build(io) do |json|
         json.object do
-          if !operation.nil? && operation.operation_type == "query"
-            write_data(json, errors, @query._graphql_execute(context, operation.selections))
-          elsif !operation.nil? && operation.operation_type == "mutation"
-            if mutation = @mutation
-              write_data(json, errors, mutation._graphql_execute(context, operation.selections, serial: true))
+          if operation
+            case operation.operation_type
+            when "query"
+              write_data(json, errors, @query._graphql_execute(context, operation.selections))
+            when "mutation"
+              if mutation = @mutation
+                write_data(json, errors, mutation._graphql_execute(context, operation.selections, serial: true))
+              else
+                errors << Error.new("mutation operations are not supported")
+              end
+            when "subscription"
+              errors << Error.new("subscription operations must be started with Schema#subscribe")
             else
-              errors << Error.new("mutation operations are not supported")
+              errors << Error.new("#{operation.operation_type} operations are not supported")
             end
-          elsif !operation.nil? && operation.operation_type == "subscription"
-            errors << Error.new("subscription operations must be started with Schema#subscribe")
-          elsif !operation.nil?
-            errors << Error.new("#{operation.operation_type} operations are not supported")
           end
+
           unless errors.empty?
             json.field "errors" do
               errors.to_json(json)

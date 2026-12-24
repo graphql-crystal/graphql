@@ -752,14 +752,25 @@ module GraphQL::ObjectType
 
     spawn do
       loop do
-        value = source.receive
-        output.send _graphql_render_event(context, field, path, nullable, value)
+        value = begin
+          source.receive
+        rescue Channel::ClosedError
+          break
+        end
+
+        response = _graphql_render_event(context, field, path, nullable, value)
+        begin
+          output.send response
+        rescue Channel::ClosedError
+          break
+        end
       end
-    rescue Channel::ClosedError
-      # either side is done
     rescue ex
-      message = context.handle_exception(ex)
-      output.send({"errors" => [::GraphQL::Error.new(message || "subscription failed", path, field)]}.to_json) rescue nil
+      # The context let an exception bubble up, but nobody called this fiber.
+      # The subscriber learns that the stream has failed, and the exception
+      # is reported like any other that ends a fiber.
+      output.send({"errors" => [::GraphQL::Error.new("subscription failed", path, field)]}.to_json) rescue nil
+      raise ex
     ensure
       source.close
       output.close

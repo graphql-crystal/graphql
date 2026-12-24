@@ -462,11 +462,16 @@ spawn do
   subscription.each do |response|
     puts response # {"data":{"messageAdded":{"text":"hi"}}}
   end
+ensure
+  # needed if the block can raise, for example because it writes to a socket
+  subscription.close
 end
 ```
 
 A request that cannot be started, for example because it selects two root
-fields, yields a single error response and is already closed.
+fields, yields a single error response and is already closed. If
+`handle_exception` lets an exception bubble up while an event is resolved, the
+subscription delivers the error "subscription failed" and ends.
 
 ### Over WebSockets
 
@@ -487,13 +492,19 @@ handshake negotiates it, which browsers require. The subprotocol argument
 needs Crystal 1.20 or later:
 
 ```crystal
+require "http/server"
+require "graphql/transport/ws"
+
 HTTP::WebSocketHandler.new([GraphQL::Transport::WebSocket::PROTOCOL]) do |socket, http|
   GraphQL::Transport::WebSocket.new(schema, socket) { MyContext.new(http.request) }
 end
 ```
 
 The block builds the context for every operation on the connection. Queries
-and mutations sent over the socket are executed once.
+and mutations sent over the socket are executed once. Each operation runs in
+its own fiber, so a slow query holds up neither the others nor the replies to
+pings. An exception that escapes an operation, raised by the block or let
+through by `handle_exception`, closes the connection with code 4500.
 
 ## Annotation Arguments
 

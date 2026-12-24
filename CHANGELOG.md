@@ -56,6 +56,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Variables of fragments the operation does not use no longer fail the request
 - Fields that share a response key but differ in name or arguments are reported
   as an error instead of silently answering with the first one
+- WebSocket transport: subscriptions end when the connection does, whatever
+  ended it. A message that was not a JSON object, a violation of the WebSocket
+  protocol, an exception from the context block or a client leaving in the
+  middle of a large response over TLS left every subscription of the connection
+  running, and rendering events, until the process ended
+- WebSocket transport: every operation runs in its own fiber. A slow query
+  blocked the whole connection, including the replies to pings, and could be
+  neither completed by the client nor noticed as a duplicate id
+- WebSocket transport: reusing an id right after `complete` no longer ends the
+  new subscription and leaks it, nothing is sent after `error`, messages that
+  arrive after a close are not executed, and replies to WebSocket pings no
+  longer mix with events that are being sent
+- WebSocket transport: requests that cannot be executed are answered with
+  `error` for every type of operation, payload fields of the wrong type and
+  binary messages close the connection with 4400, text that is not UTF-8 closes
+  it with 1007, and long close reasons are shortened to what a close frame can
+  hold. `max_depth` of the context applies to subscriptions above 100 as well
+- An exception that `handle_exception` lets bubble up while a subscription event
+  is resolved is delivered as the error "subscription failed". It used to look
+  like the normal end of the stream
+- `Broadcast` drops closed subscribers when others subscribe. A topic nobody
+  publishes to kept all of them
 
 ### Changed
 

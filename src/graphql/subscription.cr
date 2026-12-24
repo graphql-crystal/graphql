@@ -4,7 +4,11 @@ module GraphQL
   #
   # ```
   # subscription = schema.subscribe(%(subscription { messageAdded { text } }))
-  # subscription.each { |response| socket.send(response) }
+  # begin
+  #   subscription.each { |response| socket.send(response) }
+  # ensure
+  #   subscription.close
+  # end
   # ```
   #
   # The stream ends when the resolver's channel closes. `close` ends it from
