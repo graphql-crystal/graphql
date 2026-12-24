@@ -53,14 +53,14 @@ module GraphQL::Internal
     # as infinity, is left out and shows as a nullable type instead, because
     # what matters to clients is that they may omit the argument.
     def argument(type : T.class, name : String, description : String?, deprecated : String | Bool?, default) : Language::InputValueDefinition forall T
-      type = input(T)
+      input_type = input(T)
       literal = begin
         literal(default)
       rescue NoLiteral
-        type = type.of_type if type.is_a?(Language::NonNullType)
+        input_type = input_type.of_type if input_type.is_a?(Language::NonNullType)
         nil
       end
-      input_value(name, type, literal, description, deprecated)
+      input_value(name, input_type, literal, description, deprecated)
     end
 
     private def input_value(name : String, type : Language::Type, default : Language::FValue, description : String?, deprecated : String | Bool?) : Language::InputValueDefinition
