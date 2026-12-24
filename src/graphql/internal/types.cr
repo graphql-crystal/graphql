@@ -1,5 +1,6 @@
 require "../annotations"
 
+# :nodoc:
 module GraphQL::Internal
   # Answers questions about Crystal types from a GraphQL point of view.
   #

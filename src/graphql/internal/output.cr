@@ -8,6 +8,7 @@ require "./response"
 require "./sequence"
 require "./types"
 
+# :nodoc:
 module GraphQL::Internal
   # Output coercion: writes what a field resolved to as the type the field is
   # declared with.

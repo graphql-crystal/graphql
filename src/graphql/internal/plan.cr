@@ -1,3 +1,4 @@
+# :nodoc:
 module GraphQL::Internal
   # What a selection set comes to for objects of one type: the fields to
   # resolve, with fragments and directives dealt with. The answer is the same

@@ -3,6 +3,7 @@ require "json"
 require "../error"
 require "../language"
 
+# :nodoc:
 module GraphQL::Internal
   # The values the variables of one request stand for: what the client sent,
   # else the default from the declaration.

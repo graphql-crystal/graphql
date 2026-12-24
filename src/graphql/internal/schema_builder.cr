@@ -6,6 +6,7 @@ require "../scalars"
 require "./types"
 require "./variables"
 
+# :nodoc:
 module GraphQL::Internal
   # Describes the root type `R` of a schema and every type it leads to.
   #

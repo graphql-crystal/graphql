@@ -1,6 +1,7 @@
 require "../context"
 require "./response"
 
+# :nodoc:
 module GraphQL::Internal
   # Values that are written one after the other but do not depend on each
   # other: the elements of a list or the fields of an object.

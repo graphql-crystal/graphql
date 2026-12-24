@@ -1,6 +1,7 @@
 require "json"
 require "../error"
 
+# :nodoc:
 module GraphQL::Internal
   # A response while it is written, or a part of one: JSON text and the errors
   # that go with it.

@@ -2,6 +2,7 @@ require "../error"
 require "../language"
 require "./variables"
 
+# :nodoc:
 module GraphQL::Internal
   # Gets an operation ready to run in one pass over the selections it
   # reaches: fills in variables, counts the selected fields, limits how deep

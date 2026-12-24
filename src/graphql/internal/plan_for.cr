@@ -8,6 +8,7 @@ require "./response"
 require "./sequence"
 require "./types"
 
+# :nodoc:
 module GraphQL::Internal
   # The `Plan` for objects of the type `T`.
   class PlanFor(T) < Plan

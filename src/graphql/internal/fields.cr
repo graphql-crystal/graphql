@@ -5,6 +5,7 @@ require "./input"
 require "./output"
 require "./schema_builder"
 
+# :nodoc:
 module GraphQL::Internal
   # The library includes this in every class and module that has methods with a
   # `Field` annotation, to generate the methods that describe and resolve them.
@@ -68,10 +69,10 @@ module GraphQL::Internal
         %}
 
         {% unless duplicate %}
-          # Those of the root types are called on their instances, so that the
-          # default values may use their methods and instance variables.
           {% for receiver in input ? ["self."] : ["self.", ""] %}
             # :nodoc:
+            # Those of the root types are called on their instances, so that the
+            # default values may use their methods and instance variables.
             def {{ receiver.id }}_graphql_arguments_{{ name.id }}(%types) : ::Array(::GraphQL::Language::InputValueDefinition)
               %definitions = [] of ::GraphQL::Language::InputValueDefinition
               {% for argument, i in arguments %}

@@ -4,6 +4,7 @@ require "../error"
 require "../language"
 require "./types"
 
+# :nodoc:
 module GraphQL::Internal
   # Input coercion: turns the arguments of a request into Crystal values.
   module Input

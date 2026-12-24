@@ -1,6 +1,7 @@
 require "../error"
 require "../language"
 
+# :nodoc:
 module GraphQL::Internal
   # Collects the fields a selection set selects on one object in query order,
   # following the fragments that apply to the object's type. Selections that
