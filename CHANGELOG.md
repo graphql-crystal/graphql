@@ -80,6 +80,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   publishes to kept all of them
 - Introspection reports `isRepeatable`, a reason for `deprecated: true`, and
   directive locations as the enum `__DirectiveLocation`
+- `Context#fragments` has the fragments of the current request only. It collected
+  those of all requests if a context was used for several
 - Errors keep their location when several threads resolve the same field
 
 ### Changed

@@ -200,6 +200,14 @@ describe "fragments" do
     ).to_json
   end
 
+  it "leaves the fragments of the current request in the context" do
+    context = GraphQL::Context.new
+    2.times do
+      schema.execute(%({ ...Luke } fragment Luke on Query { human(id: "1000") { name } }), context: context)
+      context.fragments.map(&.name).should eq ["Luke"]
+    end
+  end
+
   it "reports unknown fragments" do
     schema.execute(%({ ...Missing })).should eq (
       {

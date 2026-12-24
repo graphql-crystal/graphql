@@ -51,6 +51,8 @@ module GraphQL
       context.mutation_type = @mutation.try &._graphql_type
       context.subscription_type = @subscription.try &._graphql_type
       context.document = @document
+      # an application may use a context more than once
+      context.fragments = [] of Language::FragmentDefinition
 
       first_operation = nil
       named_operation = nil
