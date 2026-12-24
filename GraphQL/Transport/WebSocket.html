@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="../../js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>GraphQL::Transport::WebSocket - graphql 0.9.4</title>
+  <title>GraphQL::Transport::WebSocket - graphql 0.10.0</title>
   <script type="text/javascript">
     CrystalDocs.base_path = "../../";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="../../GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent " data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="../../GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="../../GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="../../GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="../../GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -593,7 +598,10 @@ required by <code>require &quot;graphql&quot;</code>; load it with
 <span class="k">end</span></code></pre>
 <p>Subscriptions stream until the client sends <code>complete</code> or disconnects.
 Queries and mutations sent over the socket are executed once and
-answered with <code>next</code> and <code>complete</code>.</p>
+answered with <code>next</code> and <code>complete</code>. Every operation runs in its own
+fiber, so a slow one does not hold up the others.</p>
+<p>An exception that escapes an operation, because the block or
+<code><a href="../../GraphQL/Context.html#handle_exception%28ex%3A%3A%3AException%29%3AString%7CNil-instance-method">Context#handle_exception</a></code> raised it, closes the connection with code 4500.</p>
 
 
 
@@ -638,6 +646,18 @@ answered with <code>next</code> and <code>complete</code>.</p>
     </h2>
   
   <dl>
+    
+      <dt class="entry-const" id="MAX_EXECUTING">
+        <strong>MAX_EXECUTING</strong> = <code><span class="n">100</span></code>
+      </dt>
+      
+      <dd class="entry-const-doc">
+        <p>How many operations of one connection may execute at the same time, not
+counting subscriptions that have started. The connection is not read
+while there is no room, so a client cannot ask for results faster than
+it accepts them.</p>
+      </dd>
+      
     
       <dt class="entry-const" id="PROTOCOL">
         <strong>PROTOCOL</strong> = <code><span class="s">&quot;graphql-transport-ws&quot;</span></code>
@@ -722,7 +742,7 @@ answered with <code>next</code> and <code>complete</code>.</p>
     <div class="entry-detail" id="new(schema:GraphQL::Schema,socket:HTTP::WebSocket,&amp;context:-&gt;GraphQL::Context)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(schema : <a href="../../GraphQL/Schema.html">GraphQL::Schema</a>, socket : HTTP::WebSocket, &context :  -> <a href="../../GraphQL/Context.html">GraphQL::Context</a>)
+        def self.<strong>new</strong>(schema : <a href="../../GraphQL/Schema.html">GraphQL::Schema</a>, socket : <a href="../../HTTP/WebSocket.html">HTTP::WebSocket</a>, &context :  -> <a href="../../GraphQL/Context.html">GraphQL::Context</a>)
 
         <a class="method-permalink" href="#new%28schema%3AGraphQL%3A%3ASchema%2Csocket%3AHTTP%3A%3AWebSocket%2C%26context%3A-%3EGraphQL%3A%3AContext%29-class-method">#</a>
       </div>
@@ -736,7 +756,7 @@ answered with <code>next</code> and <code>complete</code>.</p>
     <div class="entry-detail" id="new(schema:GraphQL::Schema,socket:HTTP::WebSocket)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(schema : <a href="../../GraphQL/Schema.html">GraphQL::Schema</a>, socket : HTTP::WebSocket)
+        def self.<strong>new</strong>(schema : <a href="../../GraphQL/Schema.html">GraphQL::Schema</a>, socket : <a href="../../HTTP/WebSocket.html">HTTP::WebSocket</a>)
 
         <a class="method-permalink" href="#new%28schema%3AGraphQL%3A%3ASchema%2Csocket%3AHTTP%3A%3AWebSocket%29-class-method">#</a>
       </div>

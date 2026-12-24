@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="../../js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>GraphQL::Language::LexerContext - graphql 0.9.4</title>
+  <title>GraphQL::Language::LexerContext - graphql 0.10.0</title>
   <script type="text/javascript">
     CrystalDocs.base_path = "../../";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="../../GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent " data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="../../GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="../../GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="../../GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="../../GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -573,6 +578,22 @@
 
 
 
+  <h2>
+    <a id="overview" class="anchor" href="#overview">
+  <svg class="octicon-link" aria-hidden="true">
+    <use href="#octicon-link"/>
+  </svg>
+</a>
+    Overview
+  </h2>
+
+  <p>Splits a document into tokens, one <code><a href="../../GraphQL/Language/LexerContext.html#next_token%3AToken-instance-method">#next_token</a></code> call at a time.</p>
+<p>It works on bytes. Everything the grammar gives a meaning to is ASCII, and
+looking up a character by index takes linear time as soon as a <code>String</code>
+holds a single multi-byte character. Token positions are byte offsets.</p>
+<p>Whitespace, commas and comments may appear between any two tokens and mean
+nothing, so they are skipped here and the parser never sees them.</p>
+
 
 
 
@@ -619,7 +640,7 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28source%3AString%2Cindex%3AInt32%29-class-method" class="signature"><strong>.new</strong>(source : String, index : Int32)</a>
+        <a href="#new%28source%3AString%2Cstart_position%3AInt32%3D0%29-class-method" class="signature"><strong>.new</strong>(source : String, start_position : Int32 = <span class="n">0</span>)</a>
         
       </li>
     
@@ -642,27 +663,14 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
+        <a href="#excerpt%28position%3AInt32%29%3AString-instance-method" class="signature"><strong>#excerpt</strong>(position : Int32) : String</a>
+        
+          <div class="summary"><p>The text around a byte offset, for error messages.</p></div>
+        
+      </li>
+    
+      <li class="entry-summary">
         <a href="#next_token%3AToken-instance-method" class="signature"><strong>#next_token</strong> : Token</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#only_hex_in_string%28test%29-instance-method" class="signature"><strong>#only_hex_in_string</strong>(test)</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#read_comment%3AToken-instance-method" class="signature"><strong>#read_comment</strong> : Token</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#read_number%3AToken-instance-method" class="signature"><strong>#read_number</strong> : Token</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#read_string%3AToken-instance-method" class="signature"><strong>#read_string</strong> : Token</a>
         
       </li>
     
@@ -710,12 +718,12 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(source:String,index:Int32)-class-method">
+    <div class="entry-detail" id="new(source:String,start_position:Int32=0)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(source : String, index : Int32)
+        def self.<strong>new</strong>(source : String, start_position : Int32 = <span class="n">0</span>)
 
-        <a class="method-permalink" href="#new%28source%3AString%2Cindex%3AInt32%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28source%3AString%2Cstart_position%3AInt32%3D0%29-class-method">#</a>
       </div>
       
       <br/>
@@ -740,68 +748,31 @@
     Instance Method Detail
   </h2>
   
+    <div class="entry-detail" id="excerpt(position:Int32):String-instance-method">
+      <div class="signature">
+        
+        def <strong>excerpt</strong>(position : Int32) : String
+
+        <a class="method-permalink" href="#excerpt%28position%3AInt32%29%3AString-instance-method">#</a>
+      </div>
+      
+        <div class="doc">
+          
+          <p>The text around a byte offset, for error messages.</p>
+        </div>
+      
+      <br/>
+      <div>
+        
+      </div>
+    </div>
+  
     <div class="entry-detail" id="next_token:Token-instance-method">
       <div class="signature">
         
         def <strong>next_token</strong> : <a href="../../GraphQL/Language/Token.html">Token</a>
 
         <a class="method-permalink" href="#next_token%3AToken-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="only_hex_in_string(test)-instance-method">
-      <div class="signature">
-        
-        def <strong>only_hex_in_string</strong>(test)
-
-        <a class="method-permalink" href="#only_hex_in_string%28test%29-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="read_comment:Token-instance-method">
-      <div class="signature">
-        
-        def <strong>read_comment</strong> : <a href="../../GraphQL/Language/Token.html">Token</a>
-
-        <a class="method-permalink" href="#read_comment%3AToken-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="read_number:Token-instance-method">
-      <div class="signature">
-        
-        def <strong>read_number</strong> : <a href="../../GraphQL/Language/Token.html">Token</a>
-
-        <a class="method-permalink" href="#read_number%3AToken-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="read_string:Token-instance-method">
-      <div class="signature">
-        
-        def <strong>read_string</strong> : <a href="../../GraphQL/Language/Token.html">Token</a>
-
-        <a class="method-permalink" href="#read_string%3AToken-instance-method">#</a>
       </div>
       
       <br/>

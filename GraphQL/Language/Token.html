@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="../../js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>GraphQL::Language::Token - graphql 0.9.4</title>
+  <title>GraphQL::Language::Token - graphql 0.10.0</title>
   <script type="text/javascript">
     CrystalDocs.base_path = "../../";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="../../GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent " data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="../../GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="../../GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="../../GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="../../GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -562,13 +567,13 @@
 <h1 class="type-name">
 
   <span class="kind">
-    class
+    struct
   </span> GraphQL::<wbr>Language::<wbr>Token
 
 </h1>
 
 
-  <ul class="superclass-hierarchy"><li class="superclass"><a href="../../GraphQL/Language/Token.html">GraphQL::Language::Token</a></li><li class="superclass">Reference</li><li class="superclass">Object</li></ul>
+  <ul class="superclass-hierarchy"><li class="superclass"><a href="../../GraphQL/Language/Token.html">GraphQL::Language::Token</a></li><li class="superclass">Struct</li><li class="superclass">Value</li><li class="superclass">Object</li></ul>
 
 
 
@@ -619,7 +624,7 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28kind%3AGraphQL%3A%3ALanguage%3A%3AToken%3A%3AKind%2Cvalue%3ANil%7CString%2Cstart_position%3AInt32%2Cend_position%3AInt32%29-class-method" class="signature"><strong>.new</strong>(kind : GraphQL::Language::Token::Kind, value : Nil | String, start_position : Int32, end_position : Int32)</a>
+        <a href="#new%28kind%3AKind%2Cvalue%3AString%7CNil%2Cstart_position%3AInt32%2Cend_position%3AInt32%29-class-method" class="signature"><strong>.new</strong>(kind : Kind, value : String | Nil, start_position : Int32, end_position : Int32)</a>
         
       </li>
     
@@ -664,37 +669,21 @@
       </li>
     
       <li class="entry-summary">
-        <a href="#end_position%3D%28end_position%3AInt32%29-instance-method" class="signature"><strong>#end_position=</strong>(end_position : Int32)</a>
-        
-      </li>
-    
-      <li class="entry-summary">
         <a href="#kind%3AKind-instance-method" class="signature"><strong>#kind</strong> : Kind</a>
-        
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#kind%3D%28kind%3AKind%29-instance-method" class="signature"><strong>#kind=</strong>(kind : Kind)</a>
         
       </li>
     
       <li class="entry-summary">
         <a href="#start_position%3AInt32-instance-method" class="signature"><strong>#start_position</strong> : Int32</a>
         
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#start_position%3D%28start_position%3AInt32%29-instance-method" class="signature"><strong>#start_position=</strong>(start_position : Int32)</a>
+          <div class="summary"><p>Byte offsets of the token in the source.</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#value%3AString%7CNil-instance-method" class="signature"><strong>#value</strong> : String | Nil</a>
         
-      </li>
-    
-      <li class="entry-summary">
-        <a href="#value%3D%28value%3AString%7CNil%29-instance-method" class="signature"><strong>#value=</strong>(value : String | Nil)</a>
+          <div class="summary"><p>The name, number or string the token stands for; nil for punctuation.</p></div>
         
       </li>
     
@@ -703,6 +692,19 @@
 
 
   <div class="methods-inherited">
+    
+      
+
+
+      
+
+
+      
+
+
+      
+
+
     
       
 
@@ -742,12 +744,12 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(kind:GraphQL::Language::Token::Kind,value:Nil|String,start_position:Int32,end_position:Int32)-class-method">
+    <div class="entry-detail" id="new(kind:Kind,value:String|Nil,start_position:Int32,end_position:Int32)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(kind : <a href="../../GraphQL/Language/Token/Kind.html">GraphQL::Language::Token::Kind</a>, value : Nil | String, start_position : Int32, end_position : Int32)
+        def self.<strong>new</strong>(kind : <a href="../../GraphQL/Language/Token/Kind.html">Kind</a>, value : String | Nil, start_position : Int32, end_position : Int32)
 
-        <a class="method-permalink" href="#new%28kind%3AGraphQL%3A%3ALanguage%3A%3AToken%3A%3AKind%2Cvalue%3ANil%7CString%2Cstart_position%3AInt32%2Cend_position%3AInt32%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28kind%3AKind%2Cvalue%3AString%7CNil%2Cstart_position%3AInt32%2Cend_position%3AInt32%29-class-method">#</a>
       </div>
       
       <br/>
@@ -810,40 +812,12 @@
       </div>
     </div>
   
-    <div class="entry-detail" id="end_position=(end_position:Int32)-instance-method">
-      <div class="signature">
-        
-        def <strong>end_position=</strong>(end_position : Int32)
-
-        <a class="method-permalink" href="#end_position%3D%28end_position%3AInt32%29-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
     <div class="entry-detail" id="kind:Kind-instance-method">
       <div class="signature">
         
         def <strong>kind</strong> : <a href="../../GraphQL/Language/Token/Kind.html">Kind</a>
 
         <a class="method-permalink" href="#kind%3AKind-instance-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="kind=(kind:Kind)-instance-method">
-      <div class="signature">
-        
-        def <strong>kind=</strong>(kind : <a href="../../GraphQL/Language/Token/Kind.html">Kind</a>)
-
-        <a class="method-permalink" href="#kind%3D%28kind%3AKind%29-instance-method">#</a>
       </div>
       
       <br/>
@@ -860,19 +834,10 @@
         <a class="method-permalink" href="#start_position%3AInt32-instance-method">#</a>
       </div>
       
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="start_position=(start_position:Int32)-instance-method">
-      <div class="signature">
-        
-        def <strong>start_position=</strong>(start_position : Int32)
-
-        <a class="method-permalink" href="#start_position%3D%28start_position%3AInt32%29-instance-method">#</a>
-      </div>
+        <div class="doc">
+          
+          <p>Byte offsets of the token in the source.</p>
+        </div>
       
       <br/>
       <div>
@@ -888,19 +853,10 @@
         <a class="method-permalink" href="#value%3AString%7CNil-instance-method">#</a>
       </div>
       
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-    <div class="entry-detail" id="value=(value:String|Nil)-instance-method">
-      <div class="signature">
-        
-        def <strong>value=</strong>(value : String | Nil)
-
-        <a class="method-permalink" href="#value%3D%28value%3AString%7CNil%29-instance-method">#</a>
-      </div>
+        <div class="doc">
+          
+          <p>The name, number or string the token stands for; nil for punctuation.</p>
+        </div>
       
       <br/>
       <div>

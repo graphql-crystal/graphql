@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>graphql 0.9.4</title>
+  <title>graphql 0.10.0</title>
   <script type="text/javascript">
   CrystalDocs.base_path = "";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent " data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -624,7 +629,8 @@ A starter template combining Kemal and GraphiQL is found at <a href="examples/gr
 access global data, like database connections.</p>
 <pre><code class="language-crystal"><span class="c"># Define our own context type</span>
 <span class="k">class</span> <span class="t">MyContext</span> <span class="o">&lt;</span> <span class="t">GraphQL</span><span class="t">::</span><span class="t">Context</span>
-  @pi : <span class="t">Float64</span>
+  getter pi : <span class="t">Float64</span>
+
   <span class="k">def</span> <span class="m">initialize</span>(@pi)
   <span class="k">end</span>
 <span class="k">end</span>
@@ -656,10 +662,11 @@ subscription and every event is resolved with it.</p>
 context.max_concurrency <span class="o">=</span> <span class="n">8</span>
 schema.execute(query, variables, operation_name, context)</code></pre>
 <p>This is the maximum number of fibers a single execution may have running at
-once. When the budget is used up, remaining work runs inline, so a large
-list never fans out into an unbounded number of fibers. Choose a value your
-downstream resources can sustain; resolvers that check out database
-connections should stay below the connection pool size.</p>
+once, including the one that called <code>execute</code>. When the budget is used up,
+remaining work runs inline, so a large list never fans out into an unbounded
+number of fibers. Choose a value your downstream resources can sustain;
+resolvers that check out database connections should stay below the connection
+pool size.</p>
 <h2><a id="complexity" class="anchor" href="#complexity">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -676,8 +683,9 @@ resolver runs, and an operation over the limit is answered with an error and
 no data. After execution, <code>context.complexity</code> holds the count.</p>
 <p>Nesting depth is limited separately. Selection sets, lists and input objects
 may nest <code>max_depth</code> levels, 100 by default, and a deeper query is rejected
-while parsing. Real queries rarely pass twenty levels; the limit exists so a
-hostile query cannot exhaust the stack:</p>
+before any resolver runs. A fragment counts wherever it is spread, like the
+inline fragment that could stand in its place. Real queries rarely pass twenty
+levels; the limit exists so a hostile query cannot exhaust the stack:</p>
 <pre><code class="language-crystal">context.max_depth <span class="o">=</span> <span class="n">30</span></code></pre>
 <h2><a id="benchmarking" class="anchor" href="#benchmarking">
   <svg class="octicon-link" aria-hidden="true">
@@ -800,7 +808,7 @@ It must define a constructor with a <code><a href="GraphQL/Field.html">GraphQL::
 <p>The following scalar values are supported:</p>
 <ul>
 <li><code>Int32</code> &lt;-&gt; <code>Int</code></li>
-<li><code>Float64</code> &lt;-&gt; <code>Float</code></li>
+<li><code>Float64</code>, <code>Float32</code> &lt;-&gt; <code>Float</code></li>
 <li><code>String</code> &lt;-&gt; <code>String</code></li>
 <li><code>Bool</code> &lt;-&gt; <code>Boolean</code></li>
 <li><code><a href="GraphQL/Scalars/ID.html">GraphQL::Scalars::ID</a></code> &lt;-&gt; <code>String</code></li>
@@ -825,10 +833,9 @@ It must define a constructor with a <code><a href="GraphQL/Field.html">GraphQL::
     builder.scalar(@value.reverse)
   <span class="k">end</span>
 <span class="k">end</span></code></pre>
-<p>A custom scalar's <code>to_json</code> is rendered into a buffer, so an exception in it
-only affects that field. The library's built-in scalars are written straight
-into the response instead; if you reopen one of them and its <code>to_json</code> raises,
-the enclosing object becomes null and the error is reported there.</p>
+<p>An argument of the scalar's type accepts any value, including lists and
+objects, and <code>from_json</code> receives it as JSON text. An exception raised by either
+method is reported for the field it concerns.</p>
 <h2><a id="interfaces" class="anchor" href="#interfaces">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -954,9 +961,14 @@ spawn <span class="k">do</span>
   subscription.each <span class="k">do</span> <span class="o">|</span>response<span class="o">|</span>
     puts response <span class="c"># {&quot;data&quot;:{&quot;messageAdded&quot;:{&quot;text&quot;:&quot;hi&quot;}}}</span>
   <span class="k">end</span>
+<span class="k">ensure</span>
+  <span class="c"># needed if the block can raise, for example because it writes to a socket</span>
+  subscription.close
 <span class="k">end</span></code></pre>
 <p>A request that cannot be started, for example because it selects two root
-fields, yields a single error response and is already closed.</p>
+fields, yields a single error response and is already closed. If
+<code>handle_exception</code> lets an exception bubble up while an event is resolved, the
+subscription delivers the error &quot;subscription failed&quot; and ends.</p>
 <h3><a id="over-web-sockets" class="anchor" href="#over-web-sockets">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -973,11 +985,17 @@ ws <span class="s">&quot;/graphql&quot;</span> <span class="k">do</span> <span c
 <p>With the standard library's <code>HTTP::Server</code>, pass the protocol name so the
 handshake negotiates it, which browsers require. The subprotocol argument
 needs Crystal 1.20 or later:</p>
-<pre><code class="language-crystal"><span class="t">HTTP</span><span class="t">::</span><span class="t">WebSocketHandler</span>.new([<span class="t">GraphQL</span><span class="t">::</span><span class="t">Transport</span><span class="t">::</span><span class="t">WebSocket</span><span class="t">::</span><span class="t">PROTOCOL</span>]) <span class="k">do</span> <span class="o">|</span>socket, http<span class="o">|</span>
+<pre><code class="language-crystal"><span class="k">require</span> <span class="s">&quot;http/server&quot;</span>
+<span class="k">require</span> <span class="s">&quot;graphql/transport/ws&quot;</span>
+
+<span class="t">HTTP</span><span class="t">::</span><span class="t">WebSocketHandler</span>.new([<span class="t">GraphQL</span><span class="t">::</span><span class="t">Transport</span><span class="t">::</span><span class="t">WebSocket</span><span class="t">::</span><span class="t">PROTOCOL</span>]) <span class="k">do</span> <span class="o">|</span>socket, http<span class="o">|</span>
   <span class="t">GraphQL</span><span class="t">::</span><span class="t">Transport</span><span class="t">::</span><span class="t">WebSocket</span>.new(schema, socket) { <span class="t">MyContext</span>.new(http.request) }
 <span class="k">end</span></code></pre>
 <p>The block builds the context for every operation on the connection. Queries
-and mutations sent over the socket are executed once.</p>
+and mutations sent over the socket are executed once. Each operation runs in
+its own fiber, so a slow query holds up neither the others nor the replies to
+pings. An exception that escapes an operation, raised by the block or let
+through by <code>handle_exception</code>, closes the connection with code 4500.</p>
 <h2><a id="annotation-arguments" class="anchor" href="#annotation-arguments">
   <svg class="octicon-link" aria-hidden="true">
     <use href="#octicon-link"/>
@@ -995,7 +1013,7 @@ converted to PascalCase or camelCase. However, <code>item_id</code> converts to
 <code>itemId</code>, but we might want to use <code>itemID</code>. For this, we can use the <code>name</code>
 argument.</p>
 <pre><code class="language-crystal">@[<span class="t">GraphQL</span><span class="t">::</span><span class="t">Object</span>(name: <span class="s">&quot;Greeter&quot;</span>)]
-<span class="k">class</span> <span class="t">GreetingService</span>
+<span class="k">class</span> <span class="t">GreetingService</span> <span class="o">&lt;</span> <span class="t">GraphQL</span><span class="t">::</span><span class="t">BaseObject</span>
   @[<span class="t">GraphQL</span><span class="t">::</span><span class="t">Field</span>(name: <span class="s">&quot;hello&quot;</span>)]
   <span class="k">def</span> <span class="m">say_hello</span> : <span class="t">String</span>
     <span class="s">&quot;Hello&quot;</span>
@@ -1010,7 +1028,7 @@ argument.</p>
 <p>Describes the type. Descriptions are available through the introspection interface
 so it's always a good idea to set this argument.</p>
 <pre><code class="language-crystal">@[<span class="t">GraphQL</span><span class="t">::</span><span class="t">Object</span>(description: <span class="s">&quot;Produces greetings in several languages&quot;</span>)]
-<span class="k">class</span> <span class="t">Greeter</span>
+<span class="k">class</span> <span class="t">Greeter</span> <span class="o">&lt;</span> <span class="t">GraphQL</span><span class="t">::</span><span class="t">BaseObject</span>
 <span class="k">end</span></code></pre>
 <h3><a id="deprecated" class="anchor" href="#deprecated">
   <svg class="octicon-link" aria-hidden="true">
@@ -1018,8 +1036,10 @@ so it's always a good idea to set this argument.</p>
   </svg>
 </a>deprecated</h3>
 <p>Supported on: <code>Field</code></p>
-<p>The deprecated argument marks a type as deprecated.</p>
-<pre><code class="language-crystal"><span class="k">class</span> <span class="t">Greeter</span>
+<p>The deprecated argument marks a field as deprecated. It is the reason, or just
+<code>true</code>.</p>
+<pre><code class="language-crystal">@[<span class="t">GraphQL</span><span class="t">::</span><span class="t">Object</span>]
+<span class="k">class</span> <span class="t">Greeter</span> <span class="o">&lt;</span> <span class="t">GraphQL</span><span class="t">::</span><span class="t">BaseObject</span>
   @[<span class="t">GraphQL</span><span class="t">::</span><span class="t">Field</span>(deprecated: <span class="s">&quot;Use greet(lang:) instead&quot;</span>)]
   <span class="k">def</span> <span class="m">hello</span> : <span class="t">String</span>
     <span class="s">&quot;Hello&quot;</span>
@@ -1058,7 +1078,8 @@ record <span class="t">DateTime</span>, value : <span class="t">Time</span> <spa
 </a>arguments</h3>
 <p>Sets names, descriptions and deprecations for field arguments. Each argument
 may set <code>name</code>, <code>description</code> and <code>deprecated</code>:</p>
-<pre><code class="language-crystal"><span class="k">class</span> <span class="t">Greeter</span>
+<pre><code class="language-crystal">@[<span class="t">GraphQL</span><span class="t">::</span><span class="t">Object</span>]
+<span class="k">class</span> <span class="t">Greeter</span> <span class="o">&lt;</span> <span class="t">GraphQL</span><span class="t">::</span><span class="t">BaseObject</span>
   @[<span class="t">GraphQL</span><span class="t">::</span><span class="t">Field</span>(arguments: {
     language: {name: <span class="s">&quot;lang&quot;</span>, description: <span class="s">&quot;Language code of the greeting&quot;</span>},
     formal:   {deprecated: <span class="s">&quot;Greetings are always informal now&quot;</span>},
@@ -1078,6 +1099,11 @@ may set <code>name</code>, <code>description</code> and <code>deprecated</code>:
 </a>Field Arguments</h2>
 <p>Field arguments are automatically resolved. A type with a default value becomes
 optional. A nilable type is also considered a optional type.</p>
+<p>The default applies when the client does not send the argument, or sends a
+variable it gave no value. An explicit <code>null</code> is not replaced by the default:
+given <code>limit : Int32? = 10</code>, the query <code>posts(limit: null)</code> passes <code>nil</code>.</p>
+<p>Default values are part of the schema. If GraphQL has no literal for one, such as
+an input object or infinity, the argument shows as optional without a default.</p>
 </div>
 </body>
 </html>

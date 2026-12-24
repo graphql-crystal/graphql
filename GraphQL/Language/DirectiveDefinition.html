@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="../../js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>GraphQL::Language::DirectiveDefinition - graphql 0.9.4</title>
+  <title>GraphQL::Language::DirectiveDefinition - graphql 0.10.0</title>
   <script type="text/javascript">
     CrystalDocs.base_path = "../../";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="../../GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent " data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="../../GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="../../GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="../../GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="../../GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -642,9 +647,9 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#%3D%3D%28other%3Aself%29-instance-method" class="signature"><strong>#==</strong>(other : <span class="k">self</span>)</a>
+        <a href="#%3D%3D%28other%3Aself%29%3ABool-instance-method" class="signature"><strong>#==</strong>(other : <span class="k">self</span>) : Bool</a>
         
-          <div class="summary"><p>Returns <code>true</code> if this reference is the same as <em>other</em>.</p></div>
+          <div class="summary"><p>Nodes are equal if they are of the same kind and have equal values, wherever in a document they come from.</p></div>
         
       </li>
     
@@ -697,6 +702,16 @@
     
       <li class="entry-summary">
         <a href="#name%3D%28name%3AString%29-instance-method" class="signature"><strong>#name=</strong>(name : String)</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#repeatable%3D%28repeatable%3ABool%29-instance-method" class="signature"><strong>#repeatable=</strong>(repeatable : Bool)</a>
+        
+      </li>
+    
+      <li class="entry-summary">
+        <a href="#repeatable%3F%3ABool-instance-method" class="signature"><strong>#repeatable?</strong> : Bool</a>
         
       </li>
     
@@ -829,21 +844,18 @@
     Instance Method Detail
   </h2>
   
-    <div class="entry-detail" id="==(other:self)-instance-method">
+    <div class="entry-detail" id="==(other:self):Bool-instance-method">
       <div class="signature">
         
-        def <strong>==</strong>(other : <span class="k">self</span>)
+        def <strong>==</strong>(other : <span class="k">self</span>) : Bool
 
-        <a class="method-permalink" href="#%3D%3D%28other%3Aself%29-instance-method">#</a>
+        <a class="method-permalink" href="#%3D%3D%28other%3Aself%29%3ABool-instance-method">#</a>
       </div>
       
         <div class="doc">
           
-            <div class="doc-inherited">
-              Description copied from class Reference
-            </div>
-          
-          <p>Returns <code>true</code> if this reference is the same as <em>other</em>. Invokes <code>same?</code>.</p>
+          <p>Nodes are equal if they are of the same kind and have equal values,
+wherever in a document they come from.</p>
         </div>
       
       <br/>
@@ -993,6 +1005,34 @@
         def <strong>name=</strong>(name : String)
 
         <a class="method-permalink" href="#name%3D%28name%3AString%29-instance-method">#</a>
+      </div>
+      
+      <br/>
+      <div>
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="repeatable=(repeatable:Bool)-instance-method">
+      <div class="signature">
+        
+        def <strong>repeatable=</strong>(repeatable : Bool)
+
+        <a class="method-permalink" href="#repeatable%3D%28repeatable%3ABool%29-instance-method">#</a>
+      </div>
+      
+      <br/>
+      <div>
+        
+      </div>
+    </div>
+  
+    <div class="entry-detail" id="repeatable?:Bool-instance-method">
+      <div class="signature">
+        
+        def <strong>repeatable?</strong> : Bool
+
+        <a class="method-permalink" href="#repeatable%3F%3ABool-instance-method">#</a>
       </div>
       
       <br/>

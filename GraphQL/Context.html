@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="../js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>GraphQL::Context - graphql 0.9.4</title>
+  <title>GraphQL::Context - graphql 0.10.0</title>
   <script type="text/javascript">
     CrystalDocs.base_path = "../";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="../GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent " data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="../GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="../GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="../GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="../GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -661,7 +666,7 @@
       <li class="entry-summary">
         <a href="#handle_exception%28ex%3A%3A%3AException%29%3AString%7CNil-instance-method" class="signature"><strong>#handle_exception</strong>(ex : ::Exception) : String | Nil</a>
         
-          <div class="summary"><p>Return string message to be added to errors object or throw to bubble up</p></div>
+          <div class="summary"><p>Called with every exception a field raises, to get the message that goes into the errors of the response.</p></div>
         
       </li>
     
@@ -689,28 +694,28 @@
       <li class="entry-summary">
         <a href="#max_concurrency%3AInt32-instance-method" class="signature"><strong>#max_concurrency</strong> : Int32</a>
         
-          <div class="summary"><p>Maximum number of fibers this execution may spawn at once to resolve fields and array elements concurrently.</p></div>
+          <div class="summary"><p>Maximum number of fibers this execution may use at once to resolve fields and array elements concurrently.</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#max_concurrency%3D%28max_concurrency%3AInt32%29-instance-method" class="signature"><strong>#max_concurrency=</strong>(max_concurrency : Int32)</a>
         
-          <div class="summary"><p>Maximum number of fibers this execution may spawn at once to resolve fields and array elements concurrently.</p></div>
+          <div class="summary"><p>Maximum number of fibers this execution may use at once to resolve fields and array elements concurrently.</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#max_depth%3AInt32-instance-method" class="signature"><strong>#max_depth</strong> : Int32</a>
         
-          <div class="summary"><p>Maximum nesting of selection sets, lists and input objects a query may have.</p></div>
+          <div class="summary"><p>Maximum nesting of selection sets, lists and input objects a query may have, with fragments expanded.</p></div>
         
       </li>
     
       <li class="entry-summary">
         <a href="#max_depth%3D%28max_depth%3AInt32%29-instance-method" class="signature"><strong>#max_depth=</strong>(max_depth : Int32)</a>
         
-          <div class="summary"><p>Maximum nesting of selection sets, lists and input objects a query may have.</p></div>
+          <div class="summary"><p>Maximum nesting of selection sets, lists and input objects a query may have, with fragments expanded.</p></div>
         
       </li>
     
@@ -900,7 +905,9 @@
       
         <div class="doc">
           
-          <p>Return string message to be added to errors object or throw to bubble up</p>
+          <p>Called with every exception a field raises, to get the message that goes
+into the errors of the response. With <code>nil</code>, the field is null without an
+error to explain it. An exception raised here leaves <code><a href="../GraphQL/Schema.html#execute%28query%3AString%2Cvariables%3AHash%28String%2CJSON%3A%3AAny%29%7CNil%3Dnil%2Coperation_name%3AString%7CNil%3Dnil%2Ccontext%3DContext.new%29%3AString-instance-method">Schema#execute</a></code>.</p>
         </div>
       
       <br/>
@@ -983,13 +990,13 @@ limit is rejected before any resolver runs.</p>
       
         <div class="doc">
           
-          <p>Maximum number of fibers this execution may spawn at once to resolve
+          <p>Maximum number of fibers this execution may use at once to resolve
 fields and array elements concurrently.</p>
 <p><code>0</code> (the default) resolves everything sequentially in the calling fiber.
-Any higher value lets up to that many resolvers run concurrently; once
-the budget is used up, further work runs inline in the fiber that
-requested it, so nesting can never deadlock and a single query can never
-fan out into an unbounded number of fibers.</p>
+A value above one lets up to that many resolvers run concurrently, one of
+them in the calling fiber. Once the budget is used up, further work runs
+inline in the fiber that requested it, so nesting can never deadlock and
+a single query can never fan out into an unbounded number of fibers.</p>
 <p>Pick a value that your downstream resources can sustain. For example,
 resolvers that check out database connections should stay below the
 connection pool size.</p>
@@ -1011,13 +1018,13 @@ connection pool size.</p>
       
         <div class="doc">
           
-          <p>Maximum number of fibers this execution may spawn at once to resolve
+          <p>Maximum number of fibers this execution may use at once to resolve
 fields and array elements concurrently.</p>
 <p><code>0</code> (the default) resolves everything sequentially in the calling fiber.
-Any higher value lets up to that many resolvers run concurrently; once
-the budget is used up, further work runs inline in the fiber that
-requested it, so nesting can never deadlock and a single query can never
-fan out into an unbounded number of fibers.</p>
+A value above one lets up to that many resolvers run concurrently, one of
+them in the calling fiber. Once the budget is used up, further work runs
+inline in the fiber that requested it, so nesting can never deadlock and
+a single query can never fan out into an unbounded number of fibers.</p>
 <p>Pick a value that your downstream resources can sustain. For example,
 resolvers that check out database connections should stay below the
 connection pool size.</p>
@@ -1040,9 +1047,10 @@ connection pool size.</p>
         <div class="doc">
           
           <p>Maximum nesting of selection sets, lists and input objects a query may
-have. Parsing stops with an error beyond it. The default of 100 is far
-above what real queries use, and protects the process: nesting a few
-thousand levels deep would otherwise overflow the stack.</p>
+have, with fragments expanded. A query beyond it is answered with an
+error. The default of 100 is far above what real queries use, and
+protects the process: nesting a few thousand levels deep would otherwise
+overflow the stack.</p>
         </div>
       
       <br/>
@@ -1062,9 +1070,10 @@ thousand levels deep would otherwise overflow the stack.</p>
         <div class="doc">
           
           <p>Maximum nesting of selection sets, lists and input objects a query may
-have. Parsing stops with an error beyond it. The default of 100 is far
-above what real queries use, and protects the process: nesting a few
-thousand levels deep would otherwise overflow the stack.</p>
+have, with fragments expanded. A query beyond it is answered with an
+error. The default of 100 is far above what real queries use, and
+protects the process: nesting a few thousand levels deep would otherwise
+overflow the stack.</p>
         </div>
       
       <br/>

@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="../../js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>GraphQL::Language::Lexer - graphql 0.9.4</title>
+  <title>GraphQL::Language::Lexer - graphql 0.10.0</title>
   <script type="text/javascript">
     CrystalDocs.base_path = "../../";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="../../GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent " data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="../../GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="../../GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="../../GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="../../GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -621,7 +626,7 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#lex%28source%3AString%7CIO%29-class-method" class="signature"><strong>.lex</strong>(source : String | IO)</a>
+        <a href="#lex%28source%3AString%29%3AToken-class-method" class="signature"><strong>.lex</strong>(source : String) : Token</a>
         
       </li>
     
@@ -642,12 +647,16 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#lex%28source%3AString%7CIO%2Cstart_position%3AInt32%29%3AToken-instance-method" class="signature"><strong>#lex</strong>(source : String | IO, start_position : Int32) : Token</a>
+        <a href="#lex%28source%3AString%2Cstart_position%3AInt32%3D0%29%3AToken-instance-method" class="signature"><strong>#lex</strong>(source : String, start_position : Int32 = <span class="n">0</span>) : Token</a>
+        
+          <div class="summary"><p>The token at or after <code>start_position</code>, a byte offset.</p></div>
         
       </li>
     
       <li class="entry-summary">
-        <a href="#lex%28source%3AString%7CIO%29-instance-method" class="signature"><strong>#lex</strong>(source : String | IO)</a>
+        <a href="#tokens%28source%3AString%2Cstart_position%3AInt32%3D0%29%3ALexerContext-instance-method" class="signature"><strong>#tokens</strong>(source : String, start_position : Int32 = <span class="n">0</span>) : LexerContext</a>
+        
+          <div class="summary"><p>All tokens at or after <code>start_position</code>, one <code>next_token</code> call at a time.</p></div>
         
       </li>
     
@@ -697,12 +706,12 @@
     Class Method Detail
   </h2>
   
-    <div class="entry-detail" id="lex(source:String|IO)-class-method">
+    <div class="entry-detail" id="lex(source:String):Token-class-method">
       <div class="signature">
         
-        def self.<strong>lex</strong>(source : String | IO)
+        def self.<strong>lex</strong>(source : String) : <a href="../../GraphQL/Language/Token.html">Token</a>
 
-        <a class="method-permalink" href="#lex%28source%3AString%7CIO%29-class-method">#</a>
+        <a class="method-permalink" href="#lex%28source%3AString%29%3AToken-class-method">#</a>
       </div>
       
       <br/>
@@ -725,13 +734,18 @@
     Instance Method Detail
   </h2>
   
-    <div class="entry-detail" id="lex(source:String|IO,start_position:Int32):Token-instance-method">
+    <div class="entry-detail" id="lex(source:String,start_position:Int32=0):Token-instance-method">
       <div class="signature">
         
-        def <strong>lex</strong>(source : String | IO, start_position : Int32) : <a href="../../GraphQL/Language/Token.html">Token</a>
+        def <strong>lex</strong>(source : String, start_position : Int32 = <span class="n">0</span>) : <a href="../../GraphQL/Language/Token.html">Token</a>
 
-        <a class="method-permalink" href="#lex%28source%3AString%7CIO%2Cstart_position%3AInt32%29%3AToken-instance-method">#</a>
+        <a class="method-permalink" href="#lex%28source%3AString%2Cstart_position%3AInt32%3D0%29%3AToken-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>The token at or after <code>start_position</code>, a byte offset.</p>
+        </div>
       
       <br/>
       <div>
@@ -739,13 +753,18 @@
       </div>
     </div>
   
-    <div class="entry-detail" id="lex(source:String|IO)-instance-method">
+    <div class="entry-detail" id="tokens(source:String,start_position:Int32=0):LexerContext-instance-method">
       <div class="signature">
         
-        def <strong>lex</strong>(source : String | IO)
+        def <strong>tokens</strong>(source : String, start_position : Int32 = <span class="n">0</span>) : <a href="../../GraphQL/Language/LexerContext.html">LexerContext</a>
 
-        <a class="method-permalink" href="#lex%28source%3AString%7CIO%29-instance-method">#</a>
+        <a class="method-permalink" href="#tokens%28source%3AString%2Cstart_position%3AInt32%3D0%29%3ALexerContext-instance-method">#</a>
       </div>
+      
+        <div class="doc">
+          
+          <p>All tokens at or after <code>start_position</code>, one <code>next_token</code> call at a time.</p>
+        </div>
       
       <br/>
       <div>

@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="generator" content="Crystal Docs 1.20.3">
-<meta name="crystal_docs.project_version" content="0.9.4">
+<meta name="generator" content="Crystal Docs 1.21.0">
+<meta name="crystal_docs.project_version" content="0.10.0">
 <meta name="crystal_docs.project_name" content="graphql">
 
 
@@ -14,7 +14,7 @@
 <script type="text/javascript" src="../../js/doc.js"></script>
 
   <meta name="repository-name" content="graphql">
-  <title>GraphQL::Introspection::Type - graphql 0.9.4</title>
+  <title>GraphQL::Introspection::Type - graphql 0.10.0</title>
   <script type="text/javascript">
     CrystalDocs.base_path = "../../";
   </script>
@@ -45,7 +45,7 @@
       </h1>
 
       <span class="project-version">
-        0.9.4
+        0.10.0
       </span>
     </div>
   </div>
@@ -152,11 +152,6 @@
       
     </li>
   
-  <li class=" " data-id="graphql/GraphQL/Internal" data-name="graphql::internal">
-      <a href="../../GraphQL/Internal.html">Internal</a>
-      
-    </li>
-  
   <li class="parent open current" data-id="graphql/GraphQL/Introspection" data-name="graphql::introspection">
       <a href="../../GraphQL/Introspection.html">Introspection</a>
       
@@ -229,6 +224,16 @@
   
   <li class=" " data-id="graphql/GraphQL/Language/ASTNode" data-name="graphql::language::astnode">
       <a href="../../GraphQL/Language/ASTNode.html">ASTNode</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/BlockString" data-name="graphql::language::blockstring">
+      <a href="../../GraphQL/Language/BlockString.html">BlockString</a>
+      
+    </li>
+  
+  <li class=" " data-id="graphql/GraphQL/Language/Definition" data-name="graphql::language::definition">
+      <a href="../../GraphQL/Language/Definition.html">Definition</a>
       
     </li>
   
@@ -589,6 +594,8 @@
   </h2>
   <ul class="other-types-list">
     
+      <li class="other-type">GraphQL::Internal::Fields</li>
+    
       <li class="other-type"><a href="../../GraphQL/ObjectType.html">GraphQL::ObjectType</a></li>
     
   </ul>
@@ -633,7 +640,7 @@
   <ul class="list-summary">
     
       <li class="entry-summary">
-        <a href="#new%28document%3AGraphQL%3A%3ALanguage%3A%3ADocument%2Cdefinition%3ALanguage%3A%3ATypeDefinition%7CLanguage%3A%3AWrapperType%29-class-method" class="signature"><strong>.new</strong>(document : GraphQL::Language::Document, definition : Language::TypeDefinition | Language::WrapperType)</a>
+        <a href="#new%28types%3AGraphQL%3A%3AIntrospection%3A%3ATypes%2Cdefinition%3ALanguage%3A%3ATypeDefinition%7CLanguage%3A%3AWrapperType%29-class-method" class="signature"><strong>.new</strong>(types : GraphQL::Introspection::Types, definition : Language::TypeDefinition | Language::WrapperType)</a>
         
       </li>
     
@@ -641,23 +648,6 @@
 
 
   
-  <h2>
-    <a id="class-method-summary" class="anchor" href="#class-method-summary">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>
-    Class Method Summary
-  </h2>
-  <ul class="list-summary">
-    
-      <li class="entry-summary">
-        <a href="#from_ast%28document%3ALanguage%3A%3ADocument%2Ctype%3ALanguage%3A%3AASTNode%29-class-method" class="signature"><strong>.from_ast</strong>(document : Language::Document, type : Language::ASTNode)</a>
-        
-      </li>
-    
-  </ul>
-
 
   
 
@@ -788,6 +778,19 @@
 
 
     
+      
+
+
+      
+
+
+      
+
+
+      
+
+
+    
   </div>
 
   
@@ -800,12 +803,12 @@
     Constructor Detail
   </h2>
   
-    <div class="entry-detail" id="new(document:GraphQL::Language::Document,definition:Language::TypeDefinition|Language::WrapperType)-class-method">
+    <div class="entry-detail" id="new(types:GraphQL::Introspection::Types,definition:Language::TypeDefinition|Language::WrapperType)-class-method">
       <div class="signature">
         
-        def self.<strong>new</strong>(document : <a href="../../GraphQL/Language/Document.html">GraphQL::Language::Document</a>, definition : <a href="../../GraphQL/Language/TypeDefinition.html">Language::TypeDefinition</a> | <a href="../../GraphQL/Language/WrapperType.html">Language::WrapperType</a>)
+        def self.<strong>new</strong>(types : GraphQL::Introspection::Types, definition : <a href="../../GraphQL/Language/TypeDefinition.html">Language::TypeDefinition</a> | <a href="../../GraphQL/Language/WrapperType.html">Language::WrapperType</a>)
 
-        <a class="method-permalink" href="#new%28document%3AGraphQL%3A%3ALanguage%3A%3ADocument%2Cdefinition%3ALanguage%3A%3ATypeDefinition%7CLanguage%3A%3AWrapperType%29-class-method">#</a>
+        <a class="method-permalink" href="#new%28types%3AGraphQL%3A%3AIntrospection%3A%3ATypes%2Cdefinition%3ALanguage%3A%3ATypeDefinition%7CLanguage%3A%3AWrapperType%29-class-method">#</a>
       </div>
       
       <br/>
@@ -817,30 +820,6 @@
 
 
   
-  <h2>
-    <a id="class-method-detail" class="anchor" href="#class-method-detail">
-  <svg class="octicon-link" aria-hidden="true">
-    <use href="#octicon-link"/>
-  </svg>
-</a>
-    Class Method Detail
-  </h2>
-  
-    <div class="entry-detail" id="from_ast(document:Language::Document,type:Language::ASTNode)-class-method">
-      <div class="signature">
-        
-        def self.<strong>from_ast</strong>(document : <a href="../../GraphQL/Language/Document.html">Language::Document</a>, type : <a href="../../GraphQL/Language/ASTNode.html">Language::ASTNode</a>)
-
-        <a class="method-permalink" href="#from_ast%28document%3ALanguage%3A%3ADocument%2Ctype%3ALanguage%3A%3AASTNode%29-class-method">#</a>
-      </div>
-      
-      <br/>
-      <div>
-        
-      </div>
-    </div>
-  
-
 
   
 
