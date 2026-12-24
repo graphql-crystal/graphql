@@ -94,7 +94,8 @@ access global data, like database connections.
 ```crystal
 # Define our own context type
 class MyContext < GraphQL::Context
-  @pi : Float64
+  getter pi : Float64
+
   def initialize(@pi)
   end
 end
@@ -520,7 +521,7 @@ argument.
 
 ```crystal
 @[GraphQL::Object(name: "Greeter")]
-class GreetingService
+class GreetingService < GraphQL::BaseObject
   @[GraphQL::Field(name: "hello")]
   def say_hello : String
     "Hello"
@@ -537,7 +538,7 @@ so it's always a good idea to set this argument.
 
 ```crystal
 @[GraphQL::Object(description: "Produces greetings in several languages")]
-class Greeter
+class Greeter < GraphQL::BaseObject
 end
 ```
 
@@ -545,10 +546,12 @@ end
 
 Supported on: `Field`
 
-The deprecated argument marks a type as deprecated.
+The deprecated argument marks a field as deprecated. It is the reason, or just
+`true`.
 
 ```crystal
-class Greeter
+@[GraphQL::Object]
+class Greeter < GraphQL::BaseObject
   @[GraphQL::Field(deprecated: "Use greet(lang:) instead")]
   def hello : String
     "Hello"
@@ -590,7 +593,8 @@ Sets names, descriptions and deprecations for field arguments. Each argument
 may set `name`, `description` and `deprecated`:
 
 ```crystal
-class Greeter
+@[GraphQL::Object]
+class Greeter < GraphQL::BaseObject
   @[GraphQL::Field(arguments: {
     language: {name: "lang", description: "Language code of the greeting"},
     formal:   {deprecated: "Greetings are always informal now"},
