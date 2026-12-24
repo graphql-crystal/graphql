@@ -13,7 +13,7 @@ module GraphQL
         _values
       end
 
-      def self.to_{{ type.id.downcase }}(value) {{ type.id }}
+      def self.to_{{ type.id.downcase }}(value) : {{ type.id }}
         value.as({{ type.id }})
       end
 
@@ -26,14 +26,16 @@ module GraphQL
       end
     end
 
+    alias Definition = OperationDefinition | FragmentDefinition | SchemaDefinition | ObjectTypeDefinition | InputObjectTypeDefinition |
+                       ScalarTypeDefinition | DirectiveDefinition | EnumTypeDefinition | InterfaceTypeDefinition | UnionTypeDefinition
+
     # This is the AST root for normal queries
     #
     # @example Deriving a document by parsing a string
     #   document = GraphQL.parse(query_string)
     #
     class Document < ASTNode
-      values({definitions: Array(OperationDefinition | FragmentDefinition | SchemaDefinition | ObjectTypeDefinition | InputObjectTypeDefinition |
-                                 ScalarTypeDefinition | DirectiveDefinition | EnumTypeDefinition | InterfaceTypeDefinition | UnionTypeDefinition)})
+      values({definitions: Array(Definition)})
 
       def children
         [definitions]
@@ -73,6 +75,8 @@ module GraphQL
 
     class DirectiveDefinition < ASTNode
       values({name: String, arguments: Array(InputValueDefinition), locations: Array(String), description: String?})
+
+      property? repeatable = false
 
       def children
         [arguments]
@@ -185,19 +189,20 @@ module GraphQL
         [arguments]
       end
 
-      # @return [Hash<String, Any>] Recursively turn this input object into a Ruby Hash
-      def to_h
-        arguments.reduce({} of String => FValue) do |memo, pair|
-          v = pair.value
-          memo[pair.name] = case v
-                            when InputObject
-                              v.to_h
-                            when Array
-                              v.map { |val| val.as(FValue) }
-                            else
-                              v
-                            end.as(FValue)
-          memo
+      # Recursively turns this input object into a `Hash`. Raises `TypeCastError`
+      # if it contains a variable.
+      def to_h : Hash(String, FValue)
+        arguments.to_h do |argument|
+          {argument.name, InputObject.to_h_value(argument.value)}
+        end
+      end
+
+      # :nodoc:
+      def self.to_h_value(value : ArgumentValue) : FValue
+        case value
+        when InputObject then value.to_h
+        when Array       then value.map { |element| to_h_value(element).as(FValue) }
+        else                  value.as(FValue)
         end
       end
 
@@ -221,7 +226,6 @@ module GraphQL
 
     class VariableIdentifier < NameOnlyNode; end
 
-    # A single selection in a
     # A single selection in a GraphQL query.
     class Field < ASTNode
       values({

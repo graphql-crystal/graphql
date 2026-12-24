@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Malformed queries can no longer raise anything but a syntax error in the
+  response. A stray character near the start of a query raised `IndexError`
+  out of `Schema#execute`, a non-ASCII digit `ArgumentError`, a schema
+  definition without a query type `KeyError`, and a deeply nested list type
+  such as `[[[...]]]` overflowed the stack and killed the process
+- List defaults of variables, `query ($ids: [Int!] = [1, 2])`, work instead of
+  raising `TypeCastError` out of `Schema#execute`
+- Unicode escapes in strings stand for the character they name. `\u0041` used
+  to come out as `0`. Surrogate pairs and `\u{1F600}` are supported
+- Block strings follow the spec: common indentation and surrounding blank
+  lines are removed, backslashes are literal, `\"""` is recognized next to the
+  closing quotes, and `\r\n` line breaks are accepted
+- Comments are accepted between any two tokens and may contain backslashes
+- Queries with characters outside ASCII are parsed in linear instead of
+  quadratic time. A 200 KB query took minutes
+- Names and numbers consist of ASCII characters only, a number may not run
+  into a name (`0xF`), fragments must be named, and float literals too large
+  to represent are reported as such
+- Descriptions of a schema definition are no longer attached to the next type;
+  a leading `|` and `repeatable` are parsed
+
 ### Changed
 
 - Fewer allocations per request: positions for error locations are derived

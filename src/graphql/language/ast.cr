@@ -1,9 +1,9 @@
 module GraphQL
   module Language
     abstract class ASTNode
-      # Where the node starts in the query source, set by the parser on the
-      # nodes errors refer to. Line and column are derived on demand, since
-      # almost no node ever appears in an error.
+      # Where the node starts in the query source, in bytes, set by the parser
+      # on the nodes errors refer to. Line and column are derived on demand,
+      # since almost no node ever appears in an error.
       @source : String?
       @start : Int32?
       @line : Int32?
@@ -18,7 +18,7 @@ module GraphQL
         @line
       end
 
-      # 1-based column of the node in the query, if known.
+      # 1-based column of the node in the query, in characters, if known.
       def column : Int32?
         locate
         @column
@@ -27,23 +27,47 @@ module GraphQL
       private def locate : Nil
         return if @line
         return unless (source = @source) && (start = @start)
+
+        bytes = source.to_slice
         line = 1
         line_start = 0
-        source.each_char_with_index do |char, index|
-          break if index >= start
-          if char == '\n'
-            line += 1
-            line_start = index + 1
+        start.times do |i|
+          case bytes[i].unsafe_chr
+          when '\n'
+            # ends a line
+          when '\r'
+            # so does this, but \r\n is one line break, counted at the \n
+            next if bytes[i + 1]? === '\n'
+          else
+            next
           end
+          line += 1
+          line_start = i + 1
         end
+
         @line = line
-        @column = start - line_start + 1
+        @column = source.byte_slice(line_start, start - line_start).size + 1
       end
 
       macro values(args)
         property {{ args.map { |k, v| "#{k} : #{v}" }.join(",").id }}
 
-        def_equals_and_hash {{ args.keys }}
+        # Nodes are equal if they are of the same kind and have equal values,
+        # wherever in a document they come from.
+        def ==(other : self) : Bool
+          return false unless self.class == other.class
+          {% for name in args.keys %}
+            return false unless @{{ name.id }} == other.@{{ name.id }}
+          {% end %}
+          {{ @type.superclass == ::GraphQL::Language::ASTNode ? true : "super".id }}
+        end
+
+        def hash(hasher)
+          {% for name in args.keys %}
+            hasher = @{{ name.id }}.hash(hasher)
+          {% end %}
+          {{ @type.superclass == ::GraphQL::Language::ASTNode ? "hasher".id : "super(hasher)".id }}
+        end
 
         def initialize({{ args.keys.join(",").id }}, **rest)
           {%

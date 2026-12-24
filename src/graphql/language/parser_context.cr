@@ -8,21 +8,18 @@ class GraphQL::Language::ParserContext
   EMPTY_SELECTIONS           = [] of Language::Selection
   EMPTY_VARIABLE_DEFINITIONS = [] of Language::VariableDefinition
 
+  @tokens : LexerContext
   @current_token : Token
-  @descriptions = [] of String
-
   @depth = 0
 
-  def initialize(source : String, lexer : Language::Lexer, @max_depth : Int32 = Language::DEFAULT_MAX_DEPTH)
-    @source = source
-    @lexer = lexer
-
-    @current_token = @lexer.lex(@source)
+  def initialize(@source : String, lexer : Language::Lexer, @max_depth : Int32 = Language::DEFAULT_MAX_DEPTH)
+    @tokens = lexer.tokens(@source)
+    @current_token = @tokens.next_token
   end
 
-  # Tracks how deeply selection sets, lists and input objects nest, so a
-  # hostile query cannot exhaust the stack of the recursive descent here or
-  # of the walks that run on the document afterwards.
+  # Tracks how deeply selection sets, lists, list types and input objects
+  # nest, so a hostile query cannot exhaust the stack of the recursive descent
+  # here or of the walks that run on the document afterwards.
   private def nested(&)
     @depth += 1
     raise ParserError.new("query nesting depth exceeds #{@max_depth}") if @depth > @max_depth
@@ -35,12 +32,8 @@ class GraphQL::Language::ParserContext
     parse_document
   end
 
-  def dispose
-    raise ParserError.new("ParserContext has {descriptions.Count} not applied descriptions.") if descriptions.Count > 0
-  end
-
   private def advance
-    @current_token = @lexer.lex(@source, @current_token.end_position)
+    @current_token = @tokens.next_token
   end
 
   private def advance_through_colon_and_parse_type
@@ -52,21 +45,12 @@ class GraphQL::Language::ParserContext
   private def any(open : Token::Kind, close : Token::Kind, & : -> T) : Array(T) forall T
     expect(open)
 
-    parse_comment
-
     nodes = [] of T
     while !skip(close)
       nodes.push(yield)
     end
 
     nodes
-  end
-
-  private def create_document(start, definitions)
-    Language::Document.new(
-      # Language::Location.new(start, @current_token.end_position),
-      definitions
-    )
   end
 
   private def create_field(start : Int32, name : String, f_alias) : Language::Field
@@ -83,7 +67,7 @@ class GraphQL::Language::ParserContext
 
   private def create_graphql_fragment_spread(start)
     Language::FragmentSpread.new(
-      parse_fragment_name || raise(ParserError.new("Expected fragment name, found #{@current_token.kind}")),
+      parse_fragment_name,
       parse_directives,
       source: @source,
       start: start,
@@ -161,29 +145,26 @@ class GraphQL::Language::ParserContext
     default_value
   end
 
-  private def get_name
-    peek(Token::Kind::NAME) ? parse_name : nil
+  private def get_name : String?
+    get_name! if peek(Token::Kind::NAME)
   end
 
-  private def get_name!
-    parse_name || raise ParserError.new("Expected Name, found #{@current_token.kind}")
+  private def get_name! : String
+    name = @current_token.value
+    expect(Token::Kind::NAME)
+    name || raise ParserError.new("Expected Name")
   end
 
   private def get_type_condition
-    type_condition = nil
-    if @current_token.value != nil && @current_token.value == "on"
-      advance
-      type_condition = parse_named_type
-    end
+    return unless peek_keyword("on")
 
-    type_condition
+    advance
+    parse_named_type
   end
 
   # One or more items between `open` and `close`, each parsed by the block.
   private def many(open : Token::Kind, close : Token::Kind, & : -> T) : Array(T) forall T
     expect(open)
-
-    parse_comment
 
     nodes = [yield]
     while !skip(close)
@@ -212,25 +193,19 @@ class GraphQL::Language::ParserContext
     peek(Token::Kind::PAREN_L) ? many(Token::Kind::PAREN_L, Token::Kind::PAREN_R) { parse_argument } : EMPTY_ARGUMENTS
   end
 
-  private def parse_boolean_value(token)
-    advance
-    token.value == "true"
-  end
-
   private def parse_constant_value : Language::ArgumentValue
     parse_value_literal(true)
   end
 
   private def parse_definition
-    parse_comment
-    parse_description
+    description = parse_description
 
     if peek(Token::Kind::BRACE_L)
       return parse_operation_definition
     end
 
     if peek(Token::Kind::NAME)
-      definition = parse_named_definition
+      definition = parse_named_definition(description)
       if !definition.nil?
         return definition
       end
@@ -239,56 +214,18 @@ class GraphQL::Language::ParserContext
     raise ParserError.new("Unexpected #{@current_token.kind} '#{@current_token.value}' at #{@current_token.start_position},#{@current_token.end_position}")
   end
 
-  private def parse_definitions_if_not_eof
-    definitions = [] of Language::ASTNode
-    if @current_token.kind != Token::Kind::EOF
-      loop do
-        # yield parse_definition
-        definitions.push(parse_definition)
-        break if skip(Token::Kind::EOF)
-      end
+  private def parse_definitions : Array(Language::Definition)
+    definitions = [] of Language::Definition
+    until peek(Token::Kind::EOF)
+      definitions.push(parse_definition)
     end
     definitions
   end
 
-  private def parse_comment
-    if !peek(Token::Kind::COMMENT)
-      return
-    end
+  private def parse_description : String?
+    return unless peek(Token::Kind::STRING) || peek(Token::Kind::BLOCK_STRING)
 
-    text = [] of String?
-    end_position : Int32
-
-    loop do
-      text.push(@current_token.value)
-      end_position = @current_token.end_position
-      advance
-      break unless @current_token.kind == Token::Kind::COMMENT
-    end
-
-    comment = text.join("\n")
-    comment
-  end
-
-  private def parse_description
-    is_block = peek(Token::Kind::BLOCK_STRING)
-    if !peek(Token::Kind::STRING) && !is_block
-      return
-    end
-
-    text = [] of String?
-    end_position : Int32
-
-    loop do
-      text.push(@current_token.value)
-      end_position = @current_token.end_position
-      advance
-      break unless @current_token.kind == (is_block ? Token::Kind::BLOCK_STRING : Token::Kind::STRING)
-    end
-
-    description = text.join("\n")
-    @descriptions.push(description)
-    description
+    parse_string
   end
 
   private def parse_directive
@@ -299,30 +236,33 @@ class GraphQL::Language::ParserContext
     )
   end
 
-  private def parse_directive_definition
-    description = @descriptions.pop?
+  private def parse_directive_definition(description)
     expect_keyword("directive")
     expect(Token::Kind::AT)
 
     name = get_name!
     args = parse_argument_defs
+    advance if repeatable = peek_keyword("repeatable")
 
     expect_keyword("on")
     locations = parse_directive_locations
 
-    Language::DirectiveDefinition.new(
+    definition = Language::DirectiveDefinition.new(
       name: name,
       arguments: args,
       locations: locations,
       description: description
     )
+    definition.repeatable = repeatable
+    definition
   end
 
   private def parse_directive_locations
-    locations = [] of String?
+    locations = [] of String
 
+    skip(Token::Kind::PIPE)
     loop do
-      locations.push(parse_name)
+      locations.push(get_name!)
       break unless skip(Token::Kind::PIPE)
     end
 
@@ -341,14 +281,10 @@ class GraphQL::Language::ParserContext
   end
 
   private def parse_document
-    start = @current_token.start_position
-    definitions = parse_definitions_if_not_eof
-
-    create_document(start, definitions)
+    Language::Document.new(parse_definitions)
   end
 
-  private def parse_enum_type_definition
-    description = @descriptions.pop?
+  private def parse_enum_type_definition(description)
     expect_keyword("enum")
 
     Language::EnumTypeDefinition.new(
@@ -359,15 +295,8 @@ class GraphQL::Language::ParserContext
     )
   end
 
-  private def parse_enum_value(token)
-    advance
-    Language::AEnum.new(name: token.value || raise ParserError.new("Expected an enum value"))
-  end
-
   private def parse_enum_value_definition
-    parse_description
-
-    description = @descriptions.pop?
+    description = parse_description
 
     Language::EnumValueDefinition.new(
       name: get_name!,
@@ -378,9 +307,7 @@ class GraphQL::Language::ParserContext
   end
 
   private def parse_field_definition
-    parse_description
-
-    description = @descriptions.pop?
+    description = parse_description
     name = get_name!
     args = parse_argument_defs
     expect(Token::Kind::COLON)
@@ -405,17 +332,17 @@ class GraphQL::Language::ParserContext
     end
   end
 
-  private def parse_float(is_constant) : Float64?
-    token = @current_token
+  private def parse_float : Float64
+    literal = token_value
     advance
-    token.value.try(&.to_f64?)
+    literal.to_f64? || raise ParserError.new("Float cannot represent value: #{literal}")
   end
 
   private def parse_fragment
     start = @current_token.start_position
     expect(Token::Kind::SPREAD)
 
-    if peek(Token::Kind::NAME) && @current_token.value != "on"
+    if peek(Token::Kind::NAME) && !peek_keyword("on")
       return create_graphql_fragment_spread(start)
     end
 
@@ -433,26 +360,22 @@ class GraphQL::Language::ParserContext
     )
   end
 
-  private def parse_fragment_name
-    # raise ParserError.new("Unexpected #{@current_token.kind}") if @current_token.value == "on"
+  private def parse_fragment_name : String
+    raise ParserError.new("Expected fragment name, found \"on\"") if peek_keyword("on")
 
-    if @current_token.value == "on"
-      return
-    end
-
-    parse_name
+    get_name!
   end
 
   # `implements A & B` per the current spec; the pre-2018 `implements A, B`
   # form still parses because commas are insignificant.
   private def parse_implements_interfaces
-    types = [] of String?
-    if @current_token.value == "implements"
+    types = [] of String
+    if peek_keyword("implements")
       advance
       skip(Token::Kind::AMP)
 
       loop do
-        types.push(parse_name)
+        types.push(get_name!)
         break unless skip(Token::Kind::AMP) || peek(Token::Kind::NAME)
       end
     end
@@ -460,8 +383,7 @@ class GraphQL::Language::ParserContext
     types
   end
 
-  private def parse_input_object_type_definition
-    description = @descriptions.pop?
+  private def parse_input_object_type_definition(description)
     expect_keyword("input")
 
     Language::InputObjectTypeDefinition.new(
@@ -473,8 +395,7 @@ class GraphQL::Language::ParserContext
   end
 
   private def parse_input_value_def
-    parse_description
-    description = @descriptions.pop?
+    description = parse_description
     name = get_name!
     expect(Token::Kind::COLON)
     Language::InputValueDefinition.new(
@@ -486,15 +407,13 @@ class GraphQL::Language::ParserContext
     )
   end
 
-  private def parse_int(is_constant) : Int32 | BigInt
-    token = @current_token
+  private def parse_int : Int32 | BigInt
+    literal = token_value
     advance
-    value = token.value || raise ParserError.new("Expected an integer")
-    value.to_i32? || BigInt.new(value)
+    literal.to_i32? || BigInt.new(literal)
   end
 
-  private def parse_interface_type_definition
-    description = @descriptions.pop?
+  private def parse_interface_type_definition(description)
     expect_keyword("interface")
 
     Language::InterfaceTypeDefinition.new(
@@ -513,14 +432,7 @@ class GraphQL::Language::ParserContext
     end
   end
 
-  private def parse_name : String?
-    value = @current_token.value
-
-    expect(Token::Kind::NAME)
-    value
-  end
-
-  private def parse_named_definition
+  private def parse_named_definition(description)
     case @current_token.value
     when "query", "mutation", "subscription"
       parse_operation_definition
@@ -529,21 +441,21 @@ class GraphQL::Language::ParserContext
     when "schema"
       parse_schema_definition
     when "scalar"
-      parse_scalar_type_definition
+      parse_scalar_type_definition(description)
     when "type"
-      parse_object_type_definition
+      parse_object_type_definition(description)
     when "interface"
-      parse_interface_type_definition
+      parse_interface_type_definition(description)
     when "union"
-      parse_union_type_definition
+      parse_union_type_definition(description)
     when "enum"
-      parse_enum_type_definition
+      parse_enum_type_definition(description)
     when "input"
-      parse_input_object_type_definition
+      parse_input_object_type_definition(description)
       # when "extend"
       #   parse_type_extension_definition
     when "directive"
-      parse_directive_definition
+      parse_directive_definition(description)
     end
   end
 
@@ -551,28 +463,17 @@ class GraphQL::Language::ParserContext
     Language::TypeName.new(name: get_name!)
   end
 
-  private def parse_name_value(is_constant)
-    token = @current_token
-    if token.value == "true" || token.value == "false"
-      return parse_boolean_value(token)
-    elsif !token.value.nil?
-      if token.value == "null"
-        return parse_null_value(token)
-      else
-        return parse_enum_value(token)
-      end
+  private def parse_name_value : Language::ArgumentValue
+    case name = get_name!
+    when "true"  then true
+    when "false" then false
+    when "null"  then nil
+    else              Language::AEnum.new(name: name)
     end
-
-    raise ParserError.new("Unexpected #{@current_token}")
   end
 
   private def parse_object(is_constant)
     Language::InputObject.new(arguments: parse_object_fields(is_constant))
-  end
-
-  private def parse_null_value(token)
-    advance
-    nil
   end
 
   private def parse_object_field(is_constant)
@@ -595,9 +496,7 @@ class GraphQL::Language::ParserContext
     fields
   end
 
-  private def parse_object_type_definition
-    description = @descriptions.pop?
-
+  private def parse_object_type_definition(description)
     expect_keyword("type")
 
     Language::ObjectTypeDefinition.new(
@@ -616,25 +515,17 @@ class GraphQL::Language::ParserContext
       return create_operation_definition(start)
     end
 
-    create_operation_definition(start, parse_operation_type, get_name)
+    create_operation_definition(start, get_name!, get_name)
   end
 
-  private def parse_operation_type
-    token = @current_token
-    expect(Token::Kind::NAME)
-    token.value || "query"
-  end
-
-  private def parse_operation_type_definition
-    operation = parse_operation_type
+  private def parse_operation_type_definition : {String, String}
+    operation = get_name!
     expect(Token::Kind::COLON)
-    type = parse_named_type
 
-    Tuple.new(operation, type)
+    {operation, get_name!}
   end
 
-  private def parse_scalar_type_definition
-    description = @descriptions.pop?
+  private def parse_scalar_type_definition(description)
     expect_keyword("scalar")
     name = get_name!
     directives = parse_directives
@@ -649,15 +540,10 @@ class GraphQL::Language::ParserContext
   private def parse_schema_definition
     expect_keyword("schema")
     directives = parse_directives
-    definitions = many(Token::Kind::BRACE_L, Token::Kind::BRACE_R) { parse_operation_type_definition }
-
-    definitions = definitions.as(Array).reduce(Hash(String, String).new) do |memo, pair|
-      pair.as(Tuple(String, GraphQL::Language::TypeName)).tap { |p| memo[p[0]] = p[1].name }
-      memo
-    end
+    definitions = many(Token::Kind::BRACE_L, Token::Kind::BRACE_R) { parse_operation_type_definition }.to_h
 
     Language::SchemaDefinition.new(
-      query: definitions["query"],
+      query: definitions["query"]? || raise(ParserError.new("Expected the schema definition to name a query type")),
       mutation: definitions["mutation"]?,
       subscription: definitions["subscription"]?,
       directives: directives,
@@ -672,15 +558,15 @@ class GraphQL::Language::ParserContext
     nested { many(Token::Kind::BRACE_L, Token::Kind::BRACE_R) { parse_selection } }
   end
 
-  private def parse_string(is_constant)
-    token = @current_token
+  private def parse_string : String
+    value = token_value
     advance
-    token.value
+    value
   end
 
   private def parse_type
     if skip(Token::Kind::BRACKET_L)
-      inner = parse_type
+      inner = nested { parse_type }
       expect(Token::Kind::BRACKET_R)
       type = Language::ListType.new(of_type: inner)
     else
@@ -708,6 +594,7 @@ class GraphQL::Language::ParserContext
   private def parse_union_members
     members = [] of Language::TypeName
 
+    skip(Token::Kind::PIPE)
     loop do
       members.push(Language::TypeName.new(name: parse_named_type.name))
       break unless skip(Token::Kind::PIPE)
@@ -716,8 +603,7 @@ class GraphQL::Language::ParserContext
     members
   end
 
-  private def parse_union_type_definition
-    description = @descriptions.pop?
+  private def parse_union_type_definition(description)
     expect_keyword("union")
     name = get_name!
     directives = parse_directives
@@ -741,20 +627,18 @@ class GraphQL::Language::ParserContext
     when Token::Kind::BRACE_L
       return parse_object(is_constant)
     when Token::Kind::INT
-      return parse_int(is_constant)
+      return parse_int
     when Token::Kind::FLOAT
-      return parse_float(is_constant)
-    when Token::Kind::STRING
-      return parse_string(is_constant)
-    when Token::Kind::BLOCK_STRING
-      return parse_string(is_constant)
+      return parse_float
+    when Token::Kind::STRING, Token::Kind::BLOCK_STRING
+      return parse_string
     when Token::Kind::NAME
-      return parse_name_value(is_constant)
+      return parse_name_value
     when Token::Kind::DOLLAR
       return parse_variable if !is_constant
     end
 
-    raise ParserError.new("Unexpected #{@current_token.kind} at #{@current_token.start_position} near #{@source[@current_token.start_position - 15, 30]}")
+    raise ParserError.new("Unexpected #{@current_token.kind} at #{@current_token.start_position} near #{@tokens.excerpt(@current_token.start_position)}")
   end
 
   private def parse_value_value : Language::ArgumentValue
@@ -771,7 +655,7 @@ class GraphQL::Language::ParserContext
     Language::VariableDefinition.new(
       name: parse_variable.name,
       type: advance_through_colon_and_parse_type || raise(ParserError.new("Expected a type")),
-      default_value: skip_equals_and_parse_value_literal.as(FValue)
+      default_value: Language.to_fvalue(get_default_constant_value),
     )
   end
 
@@ -787,15 +671,19 @@ class GraphQL::Language::ParserContext
     @current_token.kind == kind
   end
 
-  private def skip(kind)
-    parse_comment
+  # Whether the current token is the name `keyword`, not a string saying so.
+  private def peek_keyword(keyword : String) : Bool
+    peek(Token::Kind::NAME) && @current_token.value == keyword
+  end
 
+  private def skip(kind)
     is_current_token_matching = @current_token.kind == kind
     advance if is_current_token_matching
     is_current_token_matching
   end
 
-  private def skip_equals_and_parse_value_literal
-    skip(Token::Kind::EQUALS) ? parse_value_literal(true) : nil
+  # The text of the current token, which must be a name or a literal.
+  private def token_value : String
+    @current_token.value || raise ParserError.new("Unexpected #{@current_token.kind}")
   end
 end

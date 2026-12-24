@@ -1,4 +1,4 @@
-class GraphQL::Language::Token
+struct GraphQL::Language::Token
   enum Kind
     BANG
     DOLLAR
@@ -18,65 +18,44 @@ class GraphQL::Language::Token
     FLOAT
     STRING
     BLOCK_STRING
-    COMMENT
     AMP
     EOF
   end
 
-  property kind : Kind
-  property start_position : Int32
-  property end_position : Int32
-  property value : String?
+  getter kind : Kind
 
-  def initialize(kind, value, start_position, end_position)
-    @kind = kind
-    @start_position = start_position
-    @end_position = end_position
-    @value = value
+  # Byte offsets of the token in the source.
+  getter start_position : Int32
+  getter end_position : Int32
+
+  # The name, number or string the token stands for; nil for punctuation.
+  getter value : String?
+
+  def initialize(@kind : Kind, @value : String?, @start_position : Int32, @end_position : Int32)
   end
 
   def self.get_token_kind_description(kind : Kind) : String
     case kind
-    when Kind::EOF
-      "EOF"
-    when Kind::BANG
-      "!"
-    when Kind::DOLLAR
-      "$"
-    when Kind::PAREN_L
-      "("
-    when Kind::PAREN_R
-      ")"
-    when Kind::SPREAD
-      "..."
-    when Kind::COLON
-      ":"
-    when Kind::EQUALS
-      "="
-    when Kind::AT
-      "@"
-    when Kind::BRACKET_L
-      "["
-    when Kind::BRACKET_R
-      "]"
-    when Kind::BRACE_L
-      "{"
-    when Kind::PIPE
-      "|"
-    when Kind::BRACE_R
-      "}"
-    when Kind::NAME
-      "Name"
-    when Kind::INT
-      "Int"
-    when Kind::FLOAT
-      "Float"
-    when Kind::STRING
-      "String"
-    when Kind::COMMENT
-      "#"
-    else
-      ""
+    in .bang?         then "!"
+    in .dollar?       then "$"
+    in .paren_l?      then "("
+    in .paren_r?      then ")"
+    in .spread?       then "..."
+    in .colon?        then ":"
+    in .equals?       then "="
+    in .at?           then "@"
+    in .bracket_l?    then "["
+    in .bracket_r?    then "]"
+    in .brace_l?      then "{"
+    in .pipe?         then "|"
+    in .brace_r?      then "}"
+    in .name?         then "Name"
+    in .int?          then "Int"
+    in .float?        then "Float"
+    in .string?       then "String"
+    in .block_string? then "BlockString"
+    in .amp?          then "&"
+    in .eof?          then "EOF"
     end
   end
 end
