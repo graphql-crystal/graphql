@@ -13,8 +13,9 @@ module GraphQL
       def self.reason(directives : Array(Language::Directive)) : String?
         if directive = directives.find { |d| d.name == "deprecated" }
           if argument = directive.arguments.find { |a| a.name == "reason" }
-            argument.value.as?(String)
+            return argument.value.as?(String)
           end
+          "No longer supported"
         end
       end
     end
@@ -470,8 +471,8 @@ module GraphQL
       end
 
       @[GraphQL::Field]
-      def locations : Array(String)
-        @definition.locations
+      def locations : Array(GraphQL::Introspection::DirectiveLocation)
+        @definition.locations.map { |name| DirectiveLocation.parse(name) }
       end
 
       @[GraphQL::Field]
@@ -484,7 +485,7 @@ module GraphQL
 
       @[GraphQL::Field]
       def is_repeatable : Bool
-        false
+        @definition.repeatable?
       end
     end
 

@@ -276,18 +276,11 @@ module GraphQL::Document
           %}
 
           {% for var in vars %}
-            %directives = [] of ::GraphQL::Language::Directive
-            {% if var.annotation(::GraphQL::Field)["deprecated"] %}
-              %directives << ::GraphQL::Language::Directive.new(
-                name: "deprecated",
-                arguments: [GraphQL::Language::Argument.new("reason", {{ var.annotation(::GraphQL::Field)["deprecated"] }})]
-              )
-            {% end %}
             %fields << ::GraphQL::Language::FieldDefinition.new(
               name: {{ var.annotation(::GraphQL::Field)["name"] || var.name.id.stringify.camelcase(lower: true) }},
               arguments: [] of ::GraphQL::Language::InputValueDefinition,
               type: (_graphql_t {{ var.type.union_types.find { |t| t != Nil } }}, {{ var.type.nilable? }}),
-              directives: %directives,
+              directives: ::GraphQL::Document._graphql_deprecated({{ var.annotation(::GraphQL::Field)["deprecated"] || nil }}),
               description: {{ var.annotation(::GraphQL::Field)["description"] }},
             )
           {% end %}
@@ -329,18 +322,11 @@ module GraphQL::Document
             {% if !object.annotation(::GraphQL::InputObject) %}
               {% type = method.return_type.resolve %}
               {% if !(type < ::GraphQL::Context) && type != Nil %}
-                %directives = [] of ::GraphQL::Language::Directive
-                {% if method.annotation(::GraphQL::Field)["deprecated"] %}
-                  %directives << ::GraphQL::Language::Directive.new(
-                    name: "deprecated",
-                    arguments: [GraphQL::Language::Argument.new("reason", {{ method.annotation(::GraphQL::Field)["deprecated"] }})]
-                  )
-                {% end %}
                 %fields << ::GraphQL::Language::FieldDefinition.new(
                   name: {{ method.annotation(::GraphQL::Field)["name"] || method.name.id.stringify.camelcase(lower: true) }},
                   arguments: %input_values.sort{|a, b| a.name <=> b.name },
                   type: (_graphql_t {{ type.union_types.find { |t| t != Nil } }}, {{ type.nilable? }}),
-                  directives: %directives,
+                  directives: ::GraphQL::Document._graphql_deprecated({{ method.annotation(::GraphQL::Field)["deprecated"] || nil }}),
                   description: {{ method.annotation(::GraphQL::Field)["description"] }},
                 )
               {% end %}

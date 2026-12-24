@@ -32,6 +32,12 @@ module IntrospectionFixture
   end
 
   @[GraphQL::Object]
+  class Leaf < GraphQL::BaseObject
+    @[GraphQL::Field]
+    getter name = "leaf"
+  end
+
+  @[GraphQL::Object]
   class Query < GraphQL::BaseQuery
     @[GraphQL::Field(arguments: {old: {deprecated: "Use filter"}})]
     def search(filter : Filter, old : String? = nil) : Upper
@@ -41,6 +47,11 @@ module IntrospectionFixture
     @[GraphQL::Field]
     def color : Color
       Color::Red
+    end
+
+    @[GraphQL::Field(deprecated: true)]
+    def leaf : Leaf?
+      Leaf.new
     end
   end
 end
@@ -149,5 +160,35 @@ describe "introspection" do
       }
     ).to_json
     schema.document.to_s.should contain %(enum Color {\n  Blue @deprecated(reason: "Use Navy")\n  Navy\n\n  "Like a rose"\n  Red\n})
+  end
+
+  it "gives deprecation without a reason the one the spec does" do
+    schema.execute(%({ __type(name: "Query") { fields(includeDeprecated: true) { name isDeprecated deprecationReason } } })).should eq (
+      {"data" => {"__type" => {"fields" => [
+        {"name" => "color", "isDeprecated" => false, "deprecationReason" => nil},
+        {"name" => "leaf", "isDeprecated" => true, "deprecationReason" => "No longer supported"},
+        {"name" => "search", "isDeprecated" => false, "deprecationReason" => nil},
+      ]}}}
+    ).to_json
+    schema.document.to_s.should contain "  leaf: Leaf @deprecated\n"
+  end
+
+  it "describes where directives may be used with an enum" do
+    schema.document.to_s.should contain "  locations: [__DirectiveLocation!]!"
+    schema.execute(%({ __type(name: "__DirectiveLocation") { kind } __schema { directives { locations } } })).should eq (
+      {"data" => {
+        "__type"   => {"kind" => "ENUM"},
+        "__schema" => {"directives" => [
+          {"locations" => ["FIELD", "FRAGMENT_SPREAD", "INLINE_FRAGMENT"]},
+          {"locations" => ["FIELD", "FRAGMENT_SPREAD", "INLINE_FRAGMENT"]},
+          {"locations" => ["FIELD_DEFINITION", "ARGUMENT_DEFINITION", "INPUT_FIELD_DEFINITION", "ENUM_VALUE"]},
+          {"locations" => ["SCALAR"]},
+        ]},
+      }}
+    ).to_json
+  end
+
+  it "answers null for a type that does not exist" do
+    schema.execute(%({ __type(name: "Nope") { name } })).should eq %({"data":{"__type":null}})
   end
 end

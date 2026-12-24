@@ -59,8 +59,29 @@ type __Directive {
   args(includeDeprecated: Boolean! = false): [__InputValue!]!
   description: String
   isRepeatable: Boolean!
-  locations: [String!]!
+  locations: [__DirectiveLocation!]!
   name: String!
+}
+
+enum __DirectiveLocation {
+  ARGUMENT_DEFINITION
+  ENUM
+  ENUM_VALUE
+  FIELD
+  FIELD_DEFINITION
+  FRAGMENT_DEFINITION
+  FRAGMENT_SPREAD
+  INLINE_FRAGMENT
+  INPUT_FIELD_DEFINITION
+  INPUT_OBJECT
+  INTERFACE
+  MUTATION
+  OBJECT
+  QUERY
+  SCALAR
+  SCHEMA
+  SUBSCRIPTION
+  UNION
 }
 
 type __EnumValue {
