@@ -78,6 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   like the normal end of the stream
 - `Broadcast` drops closed subscribers when others subscribe. A topic nobody
   publishes to kept all of them
+- Errors keep their location when several threads resolve the same field
 
 ### Changed
 

@@ -6,26 +6,28 @@ module GraphQL
       # since almost no node ever appears in an error.
       @source : String?
       @start : Int32?
-      @line : Int32?
-      @column : Int32?
+
+      # Line and column once they are known, with the line in the upper half.
+      # It is one number because several threads may set it at the same time,
+      # and none of them must see one without the other.
+      @location = 0_i64
 
       def initialize(@source : String? = nil, @start : Int32? = nil)
       end
 
       # 1-based line of the node in the query, if known.
       def line : Int32?
-        locate
-        @line
+        location.try { |location| (location >> 32).to_i32! }
       end
 
       # 1-based column of the node in the query, in characters, if known.
       def column : Int32?
-        locate
-        @column
+        location.try(&.to_i32!)
       end
 
-      private def locate : Nil
-        return if @line
+      private def location : Int64?
+        known = @location
+        return known unless known == 0
         return unless (source = @source) && (start = @start)
 
         bytes = source.to_slice
@@ -45,8 +47,8 @@ module GraphQL
           line_start = i + 1
         end
 
-        @line = line
-        @column = source.byte_slice(line_start, start - line_start).size + 1
+        column = source.byte_slice(line_start, start - line_start).size + 1
+        @location = line.to_i64 << 32 | column
       end
 
       macro values(args)
