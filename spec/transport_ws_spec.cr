@@ -1,4 +1,5 @@
 require "./spec_helper"
+require "http/server"
 require "../src/graphql/transport/ws"
 
 # Collects messages from a client socket and waits for them.
