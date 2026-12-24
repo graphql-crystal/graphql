@@ -11,7 +11,7 @@ describe "subscriptions" do
 
   it "renders the subscription type with the channel's element type" do
     sdl = schema.document.to_s
-    sdl.should contain %(type Subscription {\n  countdown(from: Int!): Int!\n  maybeMessage: Message\n\n  "Every message as it is posted"\n  messageAdded: Message!\n})
+    sdl.should contain %(type Subscription {\n  countdown(from: Int!): Int!\n  maybeMessage: Message\n\n  "Every message as it is posted"\n  messageAdded: Message!\n  unavailable: Message!\n})
     schema.execute(%({ __schema { subscriptionType { name } } })).should eq (
       {"data" => {"__schema" => {"subscriptionType" => {"name" => "Subscription"}}}}
     ).to_json
@@ -90,6 +90,12 @@ describe "subscriptions" do
     ]
     drain(schema.subscribe(%(subscription { nope }))).should eq [
       ({"errors" => [{"message" => "Field is not defined: nope", "locations" => [{"line" => 1, "column" => 16}], "path" => ["nope"]}]}).to_json,
+    ]
+  end
+
+  it "reports an exception raised by the resolver" do
+    drain(schema.subscribe(%(subscription { unavailable { text } }))).should eq [
+      ({"errors" => [{"message" => "not available", "locations" => [{"line" => 1, "column" => 16}], "path" => ["unavailable"]}]}).to_json,
     ]
   end
 

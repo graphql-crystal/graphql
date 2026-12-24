@@ -37,6 +37,13 @@ module GraphQL
       [Location.new(line, column)]
     end
 
+    # A copy with a path of its own.
+    def dup : self
+      error = super
+      error.path = path.dup
+      error
+    end
+
     def with_path(path : String | Int32)
       (@path ||= [] of String | Int32).unshift path
       self

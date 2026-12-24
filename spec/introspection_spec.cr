@@ -191,4 +191,13 @@ describe "introspection" do
   it "answers null for a type that does not exist" do
     schema.execute(%({ __type(name: "Nope") { name } })).should eq %({"data":{"__type":null}})
   end
+
+  it "treats __schema like any unknown field below the query type" do
+    schema.execute(%({ leaf { name __schema { queryType { name } } } })).should eq (
+      {
+        "data"   => {"leaf" => {"name" => "leaf", "__schema" => nil}},
+        "errors" => [{"message" => "Field is not defined: __schema", "locations" => [{"line" => 1, "column" => 15}], "path" => ["leaf", "__schema"]}],
+      }
+    ).to_json
+  end
 end

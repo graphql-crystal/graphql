@@ -56,6 +56,12 @@ module SubscriptionFixture
       channel
     end
 
+    # Never returns, which its return type cannot tell the compiler.
+    @[GraphQL::Field]
+    def unavailable : Channel(Message)
+      raise "not available"
+    end
+
     @[GraphQL::Field]
     def maybe_message : Channel(Message?)
       channel = Channel(Message?).new(2)

@@ -1,4 +1,5 @@
 require "big"
+require "../internal/plan"
 require "./ast"
 require "./generation"
 
@@ -249,6 +250,20 @@ module GraphQL
         directives: Array(Directive),
         selections: Array(Selection),
       })
+
+      @plan = Atomic(Internal::Plan?).new(nil)
+
+      # :nodoc:
+      # How to resolve `selections`, kept by `Internal::PlanFor`.
+      def _graphql_plan : Internal::Plan?
+        @plan.get
+      end
+
+      # :nodoc:
+      def _graphql_plan=(plan : Internal::Plan?)
+        @plan.set(plan)
+        plan
+      end
 
       def children
         [arguments, directives, selections]

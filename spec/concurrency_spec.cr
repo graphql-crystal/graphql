@@ -97,6 +97,20 @@ describe "concurrency" do
     ctx.in_flight.should eq 0
   end
 
+  it "counts the calling fiber against the budget" do
+    (1..5).each do |max_concurrency|
+      ConcurrencyApi::Stats.reset
+      ctx = GraphQL::Context.new
+      ctx.max_concurrency = max_concurrency
+
+      # several lists next to each other, which compete for the budget
+      schema.execute(%({ a: items(count: 5) { value } b: items(count: 5) { value } c: items(count: 5) { value } }), context: ctx)
+        .should_not contain "errors"
+      ConcurrencyApi::Stats.peak.should be <= max_concurrency
+      ctx.in_flight.should eq 0
+    end
+  end
+
   it "keeps the output in order when fibers finish out of order" do
     ctx = GraphQL::Context.new
     ctx.max_concurrency = 64

@@ -4,6 +4,7 @@ require "./mutation_type"
 require "./subscription_type"
 require "./subscription"
 require "./internal/preparation"
+require "./internal/response"
 
 module GraphQL
   class Schema
@@ -12,28 +13,12 @@ module GraphQL
     @mutation : MutationType?
     @subscription : SubscriptionType?
 
-    # `data` is null when a non-null root field failed to resolve.
-    private def write_data(json : JSON::Builder, errors, result : ObjectType::JSONFragment) : Nil
-      errors.concat result.errors
-      json.field "data" do
-        if result.json.empty?
-          json.null
-        else
-          json.raw result.json
-        end
-      end
-    end
-
     def initialize(@query : QueryType, @mutation : MutationType? = nil, @subscription : SubscriptionType? = nil)
-      @document = @query._graphql_document
-      {@mutation, @subscription}.each do |root|
-        next unless root
-        root._graphql_document.definitions.each do |definition|
-          next unless definition.is_a?(Language::TypeDefinition)
-          unless @document.definitions.find { |d| d.is_a?(Language::TypeDefinition) && d.name == definition.name }
-            @document.definitions << definition
-          end
-        end
+      # GraphQL name => Crystal type
+      owners = {} of String => String
+      @document = Language::Document.new([] of Language::Definition)
+      {@query, @mutation, @subscription}.each do |root|
+        @document.definitions.concat(root._graphql_definitions(owners)) if root
       end
     end
 
@@ -47,9 +32,9 @@ module GraphQL
         return
       end
 
-      context.query_type = @query._graphql_type
-      context.mutation_type = @mutation.try &._graphql_type
-      context.subscription_type = @subscription.try &._graphql_type
+      context.query_type = @query._graphql_name
+      context.mutation_type = @mutation.try &._graphql_name
+      context.subscription_type = @subscription.try &._graphql_name
       context.document = @document
       # an application may use a context more than once
       context.fragments = [] of Language::FragmentDefinition
@@ -124,7 +109,7 @@ module GraphQL
 
     private def start(operation : Language::OperationDefinition, context, errors : Array(Error)) : Subscription?
       if root = @subscription
-        root._graphql_subscribe(context, operation.selections, errors)
+        root._graphql_subscribe(operation.selections, context, errors)
       else
         errors << Error.new("subscription operations are not supported")
         nil
@@ -139,50 +124,47 @@ module GraphQL
       return errors unless operation = prepare(query, variables, operation_name, context, errors)
       return start(operation, context, errors) || errors if operation.operation_type == "subscription"
 
-      response = String.build { |io| respond(io, operation, context, errors) }
-      response.starts_with?(%({"errors":)) ? errors : response
+      respond(operation, context, errors).try(&.to_s) || errors
     end
 
     def execute(query : String, variables : Hash(String, JSON::Any)? = nil, operation_name : String? = nil, context = Context.new) : String
-      String.build do |io|
-        execute(io, query, variables, operation_name, context)
-      end
+      run(query, variables, operation_name, context).to_s
     end
 
     def execute(io : IO, query : String, variables : Hash(String, JSON::Any)? = nil, operation_name : String? = nil, context = Context.new) : Nil
-      errors = [] of GraphQL::Error
-      operation = prepare(query, variables, operation_name, context, errors)
-      respond(io, operation, context, errors)
+      run(query, variables, operation_name, context).to_s(io)
     end
 
-    # Resolves `operation`, if there is one to run, and writes the response.
-    private def respond(io : IO, operation : Language::OperationDefinition?, context, errors : Array(Error)) : Nil
-      JSON.build(io) do |json|
-        json.object do
-          if operation
-            case operation.operation_type
-            when "query"
-              write_data(json, errors, @query._graphql_execute(context, operation.selections))
-            when "mutation"
-              if mutation = @mutation
-                write_data(json, errors, mutation._graphql_execute(context, operation.selections, serial: true))
-              else
-                errors << Error.new("mutation operations are not supported")
-              end
-            when "subscription"
-              errors << Error.new("subscription operations must be started with Schema#subscribe")
-            else
-              errors << Error.new("#{operation.operation_type} operations are not supported")
-            end
-          end
+    private def run(query : String, variables : Hash(String, JSON::Any)?, operation_name : String?, context : Context) : Internal::Response
+      errors = [] of GraphQL::Error
+      operation = prepare(query, variables, operation_name, context, errors)
+      response = respond(operation, context, errors) if operation
+      response || Internal::Response.failed(errors)
+    end
 
-          unless errors.empty?
-            json.field "errors" do
-              errors.to_json(json)
-            end
-          end
-        end
+    # Resolves `operation` and returns the response, or nil after adding the
+    # reason to `errors` if the schema does not support it.
+    private def respond(operation : Language::OperationDefinition, context : Context, errors : Array(Error)) : Internal::Response?
+      serial = false
+      root = case operation.operation_type
+             when "query"
+               @query
+             when "mutation"
+               serial = true
+               @mutation
+             when "subscription"
+               errors << Error.new("subscription operations must be started with Schema#subscribe")
+               return
+             end
+
+      unless root
+        errors << Error.new("#{operation.operation_type} operations are not supported")
+        return
       end
+
+      response = Internal::Response.new
+      response.document { root._graphql_execute(operation.selections, context, response, serial) }
+      response
     end
   end
 end

@@ -1,3 +1,6 @@
+require "./document"
+require "./object_type"
+
 module GraphQL::MutationType
   macro included
     macro finished
@@ -9,8 +12,8 @@ end
 module GraphQL
   abstract class BaseMutation
     macro inherited
-      include GraphQL::ObjectType
-      include GraphQL::MutationType
+      include ::GraphQL::ObjectType
+      include ::GraphQL::MutationType
     end
   end
 end

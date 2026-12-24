@@ -1,3 +1,6 @@
+require "./document"
+require "./object_type"
+
 module GraphQL::QueryType
   macro included
     macro finished
@@ -9,8 +12,8 @@ end
 module GraphQL
   abstract class BaseQuery
     macro inherited
-      include GraphQL::ObjectType
-      include GraphQL::QueryType
+      include ::GraphQL::ObjectType
+      include ::GraphQL::QueryType
     end
   end
 end

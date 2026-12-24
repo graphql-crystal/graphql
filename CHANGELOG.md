@@ -35,7 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   in descriptions are escaped, multi-line descriptions keep their indentation,
   and directives of an object type follow its `implements` clause as the
   grammar requires
-
 - A fragment that spreads itself below a field, `fragment F on User { friends {
   ...F } }`, is reported as an error. It used to recurse until the stack
   overflowed, which kills the process
@@ -78,14 +77,69 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   like the normal end of the stream
 - `Broadcast` drops closed subscribers when others subscribe. A topic nobody
   publishes to kept all of them
+- Every type a field or argument uses is part of the schema. Those only used by
+  an instance variable, in a nested list or in a list with nilable elements were
+  missing, which also made introspection fail
+- Types, constants and default values mean the same in the schema as in the
+  declaration they are part of. They used to be looked up from the query type,
+  so names from another module did not compile, or silently referred to something
+  else of that name
+- Objects join an interface or union by way of another module, too, and are
+  listed once. An object of a subclass without annotation counts as the type it
+  derives from: `__typename` returned the name of the subclass, and fragments did
+  not apply to it
+- A field that is declared to return an object type returns that type. If the
+  resolver returned an object of a subclass that is a type of its own,
+  `__typename` and fragments went by the subclass, which clients do not expect
+  there. Interfaces and unions are for fields that return different types
+- Abstract classes without annotation can be the base of root types and input
+  objects, and root types can have subclasses
+- A field declared more than once, by a getter and the interface it implements
+  for example, is one field instead of a compile error or a duplicate in the
+  schema. An override with a `name` of its own keeps its arguments apart from
+  those of the original, and description and deprecation of an inherited field
+  are those of the closest class that declares it
+- Methods like `active?` and `getter? active` work as the field `active`.
+  Arguments may be named like keywords and follow a bare `*`, and the context
+  parameter may be nilable or accept several types of context
+- Default values of every type compile and are printed: `[] of String`, `1` for
+  a `Float64`, `:red` for an enum, scalars and input objects
+- Two types with the same GraphQL name raise when the schema is created. Fields
+  used to refer to either of them
+- Declarations that cannot work are compile errors: unions of Crystal types,
+  objects as arguments, input objects as results, channels outside of a
+  subscription type and fields without one inside
+- An exception without a message is reported under the name of its class. The
+  field was null without any error
+- An exception raised by `handle_exception` leaves `Schema#execute` directly. It
+  used to be passed to `handle_exception` again for every enclosing object, which
+  could turn it into an error. All errors go through `handle_exception` in the
+  same way, whether fields are resolved one by one or concurrently
+- Enum values are matched by their exact name first, and an unknown one is an
+  error of the field. They are returned under the name in the schema even if the
+  enum has its own `to_s`, and values without a name are an error
+- Custom scalars accept booleans, lists and objects. One that writes `null` in
+  a field that must not be null is an error. `ID` accepts integers of any size,
+  and `Float32` works in both directions
+- Arguments and input fields given twice are errors, and so are unknown arguments
+  of `__typename`, `__schema` and `__type`. A client can no longer pass an
+  argument under the name of the context parameter
 - Introspection reports `isRepeatable`, a reason for `deprecated: true`, and
   directive locations as the enum `__DirectiveLocation`
+- `max_concurrency` counts the fiber that called `execute`, so there is never one
+  resolver more than it allows
+- A string that is not valid UTF-8 no longer makes the whole response unreadable
 - `Context#fragments` has the fragments of the current request only. It collected
   those of all requests if a context was used for several
 - Errors keep their location when several threads resolve the same field
 
 ### Changed
 
+- Responses are written into a single buffer, and what a selection set comes to
+  is worked out once per type of object instead of for every object. Together
+  with a faster lexer, the benchmark reports 1.3 to 5 times the throughput and
+  6 to 80 percent fewer bytes per request across its scenarios, on top of what
+  the following entry says
 - Fewer allocations per request: positions for error locations are derived
   on demand, nodes without arguments or directives share empty arrays, plain
   selection sets are resolved without an intermediate field map, requests

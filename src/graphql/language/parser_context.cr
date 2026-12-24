@@ -1,3 +1,4 @@
+require "../error"
 require "./token"
 
 class GraphQL::Language::ParserContext

@@ -70,6 +70,7 @@ module GraphQL::Internal
         @merged << key
         field = field.dup
         field.selections = field.selections.dup
+        field._graphql_plan = nil
         @fields[position] = field
       end
       field.selections.concat(selection.selections)

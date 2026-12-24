@@ -1,6 +1,7 @@
 require "./annotations"
+require "./context"
+require "./language"
 require "./object_type"
-require "./query_type"
 
 module GraphQL
   module Introspection
@@ -20,16 +21,49 @@ module GraphQL
       end
     end
 
+    # :nodoc:
+    # The types of a schema by name.
+    class Types
+      getter definitions = {} of String => Language::TypeDefinition
+
+      def self.new(context : Context)
+        new(context.document || raise "the context has not been used with a schema")
+      end
+
+      def initialize(document : Language::Document)
+        document.definitions.each do |definition|
+          @definitions[definition.name] = definition if definition.is_a?(Language::TypeDefinition)
+        end
+      end
+
+      def [](name : String) : Type
+        Type.new(self, @definitions[name])
+      end
+
+      def []?(name : String) : Type?
+        @definitions[name]?.try { |definition| Type.new(self, definition) }
+      end
+
+      # The type a field or argument is declared with.
+      def [](type : Language::Type) : Type
+        type.is_a?(Language::WrapperType) ? Type.new(self, type) : self[type.as(Language::TypeName).name]
+      end
+    end
+
     @[GraphQL::Object(name: "__Schema")]
     class Schema
       include GraphQL::ObjectType
 
-      @document : Language::Document
+      @types : Types
       @query_type : String
       @mutation_type : String?
       @subscription_type : String?
 
-      def initialize(@document, @query_type, @mutation_type, @subscription_type = nil)
+      def self.new(context : Context)
+        new(Types.new(context), context.query_type, context.mutation_type, context.subscription_type)
+      end
+
+      def initialize(@types, @query_type, @mutation_type, @subscription_type = nil)
       end
 
       @[GraphQL::Field]
@@ -39,42 +73,29 @@ module GraphQL
 
       @[GraphQL::Field]
       def types : Array(GraphQL::Introspection::Type)
-        @document.definitions.select(Language::TypeDefinition).map { |d| Type.new @document, d.as(Language::TypeDefinition) }
+        @types.definitions.map { |_, definition| Type.new(@types, definition) }
       end
 
       @[GraphQL::Field]
       def query_type : GraphQL::Introspection::Type
-        definition = @document.definitions.find! do |d|
-          d.is_a?(Language::TypeDefinition) && d.name == @query_type
-        end
-        Type.new @document, definition.as(Language::TypeDefinition)
+        @types[@query_type]
       end
 
       @[GraphQL::Field]
       def mutation_type : GraphQL::Introspection::Type?
-        if mt = @mutation_type
-          definition = @document.definitions.find! do |d|
-            d.is_a?(Language::TypeDefinition) && d.name == mt
-          end
-          Type.new @document, definition.as(Language::TypeDefinition)
-        end
+        @mutation_type.try { |name| @types[name] }
       end
 
       @[GraphQL::Field]
       def subscription_type : GraphQL::Introspection::Type?
-        if st = @subscription_type
-          definition = @document.definitions.find! do |d|
-            d.is_a?(Language::TypeDefinition) && d.name == st
-          end
-          Type.new @document, definition.as(Language::TypeDefinition)
-        end
+        @subscription_type.try { |name| @types[name] }
       end
 
       @[GraphQL::Field]
       def directives : Array(GraphQL::Introspection::Directive)
         [
           GraphQL::Introspection::Directive.new(
-            @document,
+            @types,
             Language::DirectiveDefinition.new(
               name: "skip",
               description: nil,
@@ -95,7 +116,7 @@ module GraphQL
             )
           ),
           GraphQL::Introspection::Directive.new(
-            @document,
+            @types,
             Language::DirectiveDefinition.new(
               name: "include",
               description: nil,
@@ -116,7 +137,7 @@ module GraphQL
             )
           ),
           GraphQL::Introspection::Directive.new(
-            @document,
+            @types,
             Language::DirectiveDefinition.new(
               name: "deprecated",
               description: nil,
@@ -138,7 +159,7 @@ module GraphQL
             )
           ),
           GraphQL::Introspection::Directive.new(
-            @document,
+            @types,
             Language::DirectiveDefinition.new(
               name: "specifiedBy",
               description: nil,
@@ -162,21 +183,10 @@ module GraphQL
     class Type
       include GraphQL::ObjectType
 
-      @document : Language::Document
+      @types : Types
       @definition : Language::TypeDefinition | Language::WrapperType
 
-      def self.from_ast(document : Language::Document, type : Language::ASTNode)
-        case type
-        when Language::TypeName
-          new(document, document.definitions.find! { |d| d.is_a? Language::TypeDefinition && d.name == type.name }.as(Language::TypeDefinition))
-        when Language::TypeDefinition, Language::WrapperType
-          new(document, type)
-        else
-          raise GraphQL::TypeError.new("cannot create type from #{type}")
-        end
-      end
-
-      def initialize(@document, @definition : Language::TypeDefinition | Language::WrapperType)
+      def initialize(@types, @definition : Language::TypeDefinition | Language::WrapperType)
       end
 
       @[GraphQL::Field]
@@ -271,7 +281,7 @@ module GraphQL
 
         definitions.compact_map do |f|
           next if !include_deprecated && Deprecation.deprecated?(f.directives)
-          GraphQL::Introspection::Field.new(@document, f)
+          GraphQL::Introspection::Field.new(@types, f)
         end
       end
 
@@ -280,7 +290,7 @@ module GraphQL
       def interfaces : Array(GraphQL::Introspection::Type)?
         case definition = @definition
         when Language::ObjectTypeDefinition
-          definition.interfaces.map { |name| Type.from_ast(@document, Language::TypeName.new(name: name)) }
+          definition.interfaces.map { |name| @types[name] }
         when Language::InterfaceTypeDefinition
           [] of GraphQL::Introspection::Type
         end
@@ -291,11 +301,11 @@ module GraphQL
       def possible_types : Array(GraphQL::Introspection::Type)?
         case definition = @definition
         when Language::InterfaceTypeDefinition
-          @document.definitions.compact_map do |d|
-            Type.new(@document, d) if d.is_a?(Language::ObjectTypeDefinition) && d.interfaces.includes?(definition.name)
+          @types.definitions.compact_map do |_, candidate|
+            Type.new(@types, candidate) if candidate.is_a?(Language::ObjectTypeDefinition) && candidate.interfaces.includes?(definition.name)
           end
         when Language::UnionTypeDefinition
-          definition.types.map { |t| Type.from_ast(@document, t) }
+          definition.types.map { |type| @types[type] }
         end
       end
 
@@ -306,7 +316,7 @@ module GraphQL
         when Language::EnumTypeDefinition
           definition.fvalues.compact_map do |v|
             next if !include_deprecated && Deprecation.deprecated?(v.directives)
-            EnumValue.new(@document, v)
+            EnumValue.new(@types, v)
           end
         end
       end
@@ -318,7 +328,7 @@ module GraphQL
         when Language::InputObjectTypeDefinition
           definition.fields.compact_map do |f|
             next if !include_deprecated && Deprecation.deprecated?(f.directives)
-            GraphQL::Introspection::InputValue.new(@document, f)
+            GraphQL::Introspection::InputValue.new(@types, f)
           end
         end
       end
@@ -328,7 +338,7 @@ module GraphQL
       def of_type : GraphQL::Introspection::Type?
         case definition = @definition
         when Language::NonNullType, Language::ListType
-          Type.from_ast(@document, definition.of_type)
+          @types[definition.of_type]
         end
       end
     end
@@ -337,10 +347,10 @@ module GraphQL
     class Field
       include GraphQL::ObjectType
 
-      @document : GraphQL::Language::Document
+      @types : Types
       @definition : GraphQL::Language::FieldDefinition
 
-      def initialize(@document, @definition)
+      def initialize(@types, @definition)
       end
 
       # NON_NULL and LIST only
@@ -358,13 +368,13 @@ module GraphQL
       def args(include_deprecated : Bool = false) : Array(GraphQL::Introspection::InputValue)
         @definition.arguments.compact_map do |a|
           next if !include_deprecated && Deprecation.deprecated?(a.directives)
-          InputValue.new(@document, a)
+          InputValue.new(@types, a)
         end
       end
 
       @[GraphQL::Field]
       def type : GraphQL::Introspection::Type
-        GraphQL::Introspection::Type.from_ast(@document, @definition.type)
+        @types[@definition.type]
       end
 
       @[GraphQL::Field]
@@ -382,10 +392,10 @@ module GraphQL
     class InputValue
       include GraphQL::ObjectType
 
-      @document : Language::Document
+      @types : Types
       @definition : Language::InputValueDefinition
 
-      def initialize(@document, @definition)
+      def initialize(@types, @definition)
       end
 
       @[GraphQL::Field]
@@ -400,7 +410,7 @@ module GraphQL
 
       @[GraphQL::Field]
       def type : GraphQL::Introspection::Type
-        GraphQL::Introspection::Type.from_ast(@document, @definition.type)
+        @types[@definition.type]
       end
 
       @[GraphQL::Field]
@@ -423,10 +433,10 @@ module GraphQL
     class EnumValue
       include GraphQL::ObjectType
 
-      @document : Language::Document
+      @types : Types
       @definition : Language::EnumValueDefinition
 
-      def initialize(@document, @definition)
+      def initialize(@types, @definition)
       end
 
       @[GraphQL::Field]
@@ -454,10 +464,10 @@ module GraphQL
     class Directive
       include GraphQL::ObjectType
 
-      @document : Language::Document
+      @types : Types
       @definition : Language::DirectiveDefinition
 
-      def initialize(@document, @definition)
+      def initialize(@types, @definition)
       end
 
       @[GraphQL::Field]
@@ -479,7 +489,7 @@ module GraphQL
       def args(include_deprecated : Bool = false) : Array(GraphQL::Introspection::InputValue)
         @definition.arguments.compact_map do |a|
           next if !include_deprecated && Deprecation.deprecated?(a.directives)
-          InputValue.new(@document, a)
+          InputValue.new(@types, a)
         end
       end
 

@@ -32,6 +32,11 @@ module ValidationFixture
     end
 
     @[GraphQL::Field]
+    def user(context : GraphQL::Context, id : Int32) : String?
+      "#{context.query_type} #{id}"
+    end
+
+    @[GraphQL::Field]
     def thing : Thing?
       Thing.new
     end
@@ -75,6 +80,38 @@ describe "validation" do
         "errors" => [{"message" => "unknown argument x on field hello", "locations" => [{"line" => 1, "column" => 3}], "path" => ["hello"]}],
       }
     ).to_json
+  end
+
+  it "does not take the context from the query" do
+    schema.document.to_s.should contain "user(id: Int!): String"
+    schema.execute(%({ user(id: 1) })).should eq %({"data":{"user":"Query 1"}})
+    schema.execute(%({ user(id: 1, context: 2) })).should eq (
+      {
+        "data"   => {"user" => nil},
+        "errors" => [{"message" => "unknown argument context on field user", "locations" => [{"line" => 1, "column" => 3}], "path" => ["user"]}],
+      }
+    ).to_json
+  end
+
+  it "reports arguments and input fields given twice" do
+    schema.execute(%({ greet(who: "a", who: "b") point(p: {x: 1, x: 2}) })).should eq (
+      {
+        "data"   => {"greet" => nil, "point" => nil},
+        "errors" => [
+          {"message" => "duplicate argument who on field greet", "locations" => [{"line" => 1, "column" => 3}], "path" => ["greet"]},
+          {"message" => "duplicate field x on input object Point", "locations" => [{"line" => 1, "column" => 29}], "path" => ["point"]},
+        ],
+      }
+    ).to_json
+  end
+
+  it "reports unknown arguments of introspection fields" do
+    response = JSON.parse(schema.execute(%({ __typename(a: 1) __schema(b: 2) { queryType { name } } __type(name: "Query", c: 3) { name } })))
+    response["errors"].as_a.map(&.["message"]).should eq [
+      "unknown argument a on field __typename",
+      "unknown argument b on field __schema",
+      "unknown argument c on field __type",
+    ]
   end
 
   it "reports unknown input object fields" do

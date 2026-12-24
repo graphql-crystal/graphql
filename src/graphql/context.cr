@@ -24,14 +24,14 @@ module GraphQL
     property subscription_type : String? = nil
     property document : Language::Document?
 
-    # Maximum number of fibers this execution may spawn at once to resolve
+    # Maximum number of fibers this execution may use at once to resolve
     # fields and array elements concurrently.
     #
     # `0` (the default) resolves everything sequentially in the calling fiber.
-    # Any higher value lets up to that many resolvers run concurrently; once
-    # the budget is used up, further work runs inline in the fiber that
-    # requested it, so nesting can never deadlock and a single query can never
-    # fan out into an unbounded number of fibers.
+    # A value above one lets up to that many resolvers run concurrently, one of
+    # them in the calling fiber. Once the budget is used up, further work runs
+    # inline in the fiber that requested it, so nesting can never deadlock and
+    # a single query can never fan out into an unbounded number of fibers.
     #
     # Pick a value that your downstream resources can sustain. For example,
     # resolvers that check out database connections should stay below the
@@ -46,17 +46,21 @@ module GraphQL
       @in_flight.get
     end
 
-    # Return string message to be added to errors object or throw to bubble up
+    # Called with every exception a field raises, to get the message that goes
+    # into the errors of the response. With `nil`, the field is null without an
+    # error to explain it. An exception raised here leaves `Schema#execute`.
     def handle_exception(ex : ::Exception) : String?
-      ex.message
+      ex.message || ex.class.name
     end
 
     # :nodoc:
-    # Reserves one unit of the concurrency budget. Never blocks.
+    # Reserves one unit of the concurrency budget for another fiber. Never
+    # blocks.
     def _graphql_acquire? : Bool
       loop do
         current = @in_flight.get
-        return false if current >= @max_concurrency
+        # the calling fiber takes one, too
+        return false if current >= @max_concurrency - 1
         return true if @in_flight.compare_and_set(current, current + 1)[1]
       end
     end

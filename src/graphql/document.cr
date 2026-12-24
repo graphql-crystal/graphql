@@ -1,424 +1,180 @@
 require "./introspection"
+require "./internal/schema_builder"
 require "./scalars"
 
+# Included in the root types of a schema, to describe it.
 module GraphQL::Document
-  # :nodoc:
-  # Converts a Crystal default value into the AST value type used by the
-  # schema. Arrays need an element-wise copy because `Array(String)` is not
-  # an `Array(FValue)`, and enums become enum value nodes.
-  def self._graphql_fvalue(value : ::Enum) : ::GraphQL::Language::FValue
-    ::GraphQL::Language::AEnum.new(name: value.to_s)
-  end
-
-  # :nodoc:
-  def self._graphql_fvalue(value : Array) : ::GraphQL::Language::FValue
-    value.map { |v| _graphql_fvalue(v).as(::GraphQL::Language::FValue) }
-  end
-
-  # :nodoc:
-  def self._graphql_fvalue(value : Hash) : ::GraphQL::Language::FValue
-    value.each_with_object({} of String => ::GraphQL::Language::FValue) do |(k, v), hash|
-      hash[k.to_s] = _graphql_fvalue(v)
-    end
-  end
-
-  # :nodoc:
-  def self._graphql_fvalue(value : String | Int32 | Float64 | Bool | ::GraphQL::Language::AEnum | ::GraphQL::Language::InputObject?) : ::GraphQL::Language::FValue
-    value
-  end
-
-  # :nodoc:
-  def self._graphql_fvalue(value : T) : ::GraphQL::Language::FValue forall T
-    {% raise "GraphQL: #{T} cannot be used as a default value" %}
-  end
-
-  private macro _graphql_t(t, nilable)
-    {% type = t.resolve %}
-    {% if type < Channel %}
-      {% inner = type.type_vars.first %}
-      {% inner_type = inner.union_types.find { |t| t != Nil } %}
-      _graphql_t({{ inner_type }}, {{ inner.nilable? }})
-    {% else %}
-    {% unless nilable %}
-    ::GraphQL::Language::NonNullType.new(of_type:
-    {% end %}
-      {% if type < ::Object && type.annotation(::GraphQL::Object) %}
-        ::GraphQL::Language::TypeName.new(name: {{ type.annotation(::GraphQL::Object)["name"] || type.name.split("::").last }})
-      {% elsif type.annotation(::GraphQL::Interface) %}
-        ::GraphQL::Language::TypeName.new(name: {{ type.annotation(::GraphQL::Interface)["name"] || type.name.split("::").last }})
-      {% elsif type.annotation(::GraphQL::Union) %}
-        ::GraphQL::Language::TypeName.new(name: {{ type.annotation(::GraphQL::Union)["name"] || type.name.split("::").last }})
-      {% elsif type < ::Enum && type.annotation(::GraphQL::Enum) %}
-        ::GraphQL::Language::TypeName.new(name: {{ type.annotation(::GraphQL::Enum)["name"] || type.name.split("::").last }})
-      {% elsif type < ::Object && type.annotation(::GraphQL::InputObject) %}
-        ::GraphQL::Language::TypeName.new(name: {{ type.annotation(::GraphQL::InputObject)["name"] || type.name.split("::").last }})
-      {% elsif type < ::Object && type.annotation(::GraphQL::Scalar) %}
-        ::GraphQL::Language::TypeName.new(name: {{ type.annotation(::GraphQL::Scalar)["name"] || type.name.split("::").last }})
-      {% elsif type == String %}
-        ::GraphQL::Language::TypeName.new(name: "String")
-      {% elsif type == Int32 %}
-        ::GraphQL::Language::TypeName.new(name: "Int")
-      {% elsif type < Float %}
-        ::GraphQL::Language::TypeName.new(name: "Float")
-      {% elsif type == Bool %}
-        ::GraphQL::Language::TypeName.new(name: "Boolean")
-      {% elsif type < Array %}
-        {% inner = type.type_vars.first %}
-        {% inner_type = inner.union_types.find { |t| t != Nil } %}
-        ::GraphQL::Language::ListType.new(of_type: _graphql_t({{ inner_type }}, {{ inner.nilable? }}))
-      {% else %}
-        {% raise "GraphQL: #{type} is not a GraphQL type" %}
-      {% end %}
-    {% unless nilable %}
-    )
-    {% end %}
-    {% end %}
-  end
-
-  # :nodoc:
-  def self._graphql_deprecated(reason : String | Bool?) : Array(::GraphQL::Language::Directive)
-    return [] of ::GraphQL::Language::Directive unless reason
-    arguments = reason.is_a?(String) ? [::GraphQL::Language::Argument.new("reason", reason)] : [] of ::GraphQL::Language::Argument
-    [::GraphQL::Language::Directive.new(name: "deprecated", arguments: arguments)]
-  end
-
-  private macro _graphql_input_def(t, nilable, default, name, description, deprecated = nil)
-    {% type = t.resolve %}
-    ::GraphQL::Language::InputValueDefinition.new(
-      name: {{ name }},
-      description: {{ description }},
-      type: (_graphql_t {{ type }}, {{ nilable }}),
-      default_value: ::GraphQL::Document._graphql_fvalue({{ default }}),
-      directives: ::GraphQL::Document._graphql_deprecated({{ deprecated }}),
-    )
-  end
-
   macro included
     macro finished
       {% verbatim do %}
       {% verbatim do %}
-      # :nodoc:
-      def _graphql_document
-        {% begin %}
-        {%
-          objects = [@type, ::GraphQL::Introspection::Schema]
-          unions = [] of TypeNode
-          enums = [] of TypeNode
-          scalars = [::GraphQL::Scalars::String, ::GraphQL::Scalars::Boolean, ::GraphQL::Scalars::Float, ::GraphQL::Scalars::Int, ::GraphQL::Scalars::ID] of TypeNode
-
-          (0..1000).each do |i|
-            obj = objects[i]
-            if obj
-              vars = obj.instance_vars.select(&.annotation(::GraphQL::Field))
-              obj.ancestors.each do |ancestor|
-                ancestor.instance_vars.select(&.annotation(::GraphQL::Field)).each do |var|
-                  vars << var
-                end
-              end
-
-              vars.select(&.annotation(::GraphQL::Field)).each do |prop|
-                prop.type.resolve.union_types.each do |type|
-                  if type.resolve.annotation(::GraphQL::InputObject) && !objects.includes?(type.resolve) && !(type.resolve < ::GraphQL::Context)
-                    objects << type.resolve
-                  end
-
-                  if type.resolve.annotation(::GraphQL::Enum) && !enums.includes?(type.resolve)
-                    enums << type.resolve
-                  end
-
-                  if type.resolve.annotation(::GraphQL::Scalar) && !scalars.includes?(type.resolve)
-                    scalars << type.resolve
-                  end
-
-                  type.type_vars.each do |inner_type|
-                    if inner_type.resolve.annotation(::GraphQL::InputObject) && !objects.includes?(inner_type.resolve) && !(inner_type.resolve < ::GraphQL::Context)
-                      objects << inner_type.resolve
-                    end
-                    if inner_type.resolve.annotation(::GraphQL::Object) && !objects.includes?(inner_type.resolve) && !(inner_type.resolve < ::GraphQL::Context)
-                      objects << inner_type.resolve
-                    end
-                    if inner_type.resolve.annotation(::GraphQL::Enum) && !enums.includes?(inner_type.resolve)
-                      enums << inner_type.resolve
-                    end
-                  end
-                end
-              end
-
-              methods = obj.methods.select(&.annotation(::GraphQL::Field))
-              obj.ancestors.each do |ancestor|
-                ancestor.methods.select(&.annotation(::GraphQL::Field)).each do |method|
-                  methods << method
-                end
-              end
-
-              methods.each do |method|
-                if method.return_type.is_a?(Nop) && !obj.annotation(::GraphQL::InputObject)
-                  raise "GraphQL: #{obj.name.id}##{method.name.id} must have a return type"
-                end
-
-                method.args.each do |arg|
-                  arg.restriction.resolve.union_types.each do |type|
-                    if type.resolve.annotation(::GraphQL::InputObject) && !objects.includes?(type.resolve) && !(type.resolve < ::GraphQL::Context)
-                      objects << type.resolve
-                    end
-
-                    if type.resolve.annotation(::GraphQL::Enum) && !enums.includes?(type.resolve)
-                      enums << type.resolve
-                    end
-
-                    if type.resolve.annotation(::GraphQL::Scalar) && !scalars.includes?(type.resolve)
-                      scalars << type.resolve
-                    end
-
-                    type.type_vars.each do |inner_type|
-                      if inner_type.resolve.annotation(::GraphQL::InputObject) && !objects.includes?(inner_type.resolve) && !(inner_type.resolve < ::GraphQL::Context)
-                        objects << inner_type.resolve
-                      end
-                      if inner_type.resolve.annotation(::GraphQL::Enum) && !enums.includes?(inner_type.resolve)
-                        enums << inner_type.resolve
-                      end
-                    end
-                  end
-                end
-
-                if obj.annotation(::GraphQL::Object) || obj.annotation(::GraphQL::Interface)
-                  method.return_type.types.each do |type|
-                    # the type itself, list element types, and the members
-                    # of unions in either position
-                    candidates = [] of TypeNode
-                    type.resolve.union_types.each { |u| candidates << u }
-                    if type.resolve < Array || type.resolve < Channel
-                      type.resolve.type_vars.each do |inner_type|
-                        inner_type.resolve.union_types.each { |u| candidates << u }
-                        if inner_type.resolve < Array
-                          inner_type.resolve.type_vars.each do |inner_inner|
-                            inner_inner.resolve.union_types.each { |u| candidates << u }
-                          end
-                        end
-                      end
-                    end
-
-                    # list elements of an abstract class are virtual types,
-                    # which carry no annotations; resolve them by name
-                    candidates = candidates.map { |c| parse_type(c.name.stringify).resolve }
-
-                    candidates.each do |candidate|
-                      if (candidate.annotation(::GraphQL::Object) || candidate.annotation(::GraphQL::InputObject) || candidate.annotation(::GraphQL::Interface)) && !objects.includes?(candidate) && !(candidate < ::GraphQL::Context)
-                        objects << candidate
-                      end
-
-                      if candidate.annotation(::GraphQL::Union) && !unions.includes?(candidate)
-                        unions << candidate
-                      end
-
-                      if candidate.annotation(::GraphQL::Interface) || candidate.annotation(::GraphQL::Union)
-                        members = candidate.all_subclasses
-                        if candidate.module?
-                          candidate.includers.each do |includer|
-                            members << includer
-                            includer.all_subclasses.each { |sub| members << sub }
-                          end
-                        end
-                        members.each do |member|
-                          objects << member if member.annotation(::GraphQL::Object) && !objects.includes?(member)
-                        end
-                      end
-
-                      if candidate.annotation(::GraphQL::Enum) && !enums.includes?(candidate)
-                        enums << candidate
-                      end
-
-                      if candidate.annotation(::GraphQL::Scalar) && !scalars.includes?(candidate)
-                        scalars << candidate
-                      end
-                    end
-                  end
-                end
-              end
-
-              # an object's interfaces, and their other implementations,
-              # belong in the schema even when nothing returns them directly
-              if obj.annotation(::GraphQL::Object)
-                obj.ancestors.each do |ancestor|
-                  if ancestor.annotation(::GraphQL::Interface) && !objects.includes?(ancestor)
-                    objects << ancestor
-                    members = ancestor.all_subclasses
-                    if ancestor.module?
-                      ancestor.includers.each do |includer|
-                        members << includer
-                        includer.all_subclasses.each { |sub| members << sub }
-                      end
-                    end
-                    members.each do |member|
-                      objects << member if member.annotation(::GraphQL::Object) && !objects.includes?(member)
-                    end
-                  end
-                end
-              end
-            end
-          end
-
-          raise "GraphQL: document object limit reached" unless objects.size < 1000
-        %}
-
-        %definitions = [] of ::GraphQL::Language::TypeDefinition
-
-        {% for object in objects %}
-          %fields = [] of ::GraphQL::Language::FieldDefinition
-
-          {%
-            vars = object.instance_vars.select(&.annotation(::GraphQL::Field))
-            object.ancestors.each do |ancestor|
-              ancestor.instance_vars.select(&.annotation(::GraphQL::Field)).each do |var|
-                vars << var
-              end
-            end
-          %}
-
-          {% for var in vars %}
-            %fields << ::GraphQL::Language::FieldDefinition.new(
-              name: {{ var.annotation(::GraphQL::Field)["name"] || var.name.id.stringify.camelcase(lower: true) }},
-              arguments: [] of ::GraphQL::Language::InputValueDefinition,
-              type: (_graphql_t {{ var.type.union_types.find { |t| t != Nil } }}, {{ var.type.nilable? }}),
-              directives: ::GraphQL::Document._graphql_deprecated({{ var.annotation(::GraphQL::Field)["deprecated"] || nil }}),
-              description: {{ var.annotation(::GraphQL::Field)["description"] }},
-            )
+        # :nodoc:
+        # Describes this type and every type it leads to, except those already
+        # in `owners`, to which it adds the new ones.
+        def _graphql_definitions(owners : ::Hash(::String, ::String)) : ::Array(::GraphQL::Language::TypeDefinition)
+          {% unless @type.abstract? || ([@type] + @type.ancestors).any?(&.annotation(::GraphQL::Object)) %}
+            {% raise "GraphQL: #{@type} is missing a GraphQL::Object annotation" %}
           {% end %}
 
-          {%
-            methods = object.methods.select(&.annotation(::GraphQL::Field))
-            object.ancestors.each do |ancestor|
-              ancestor.methods.select(&.annotation(::GraphQL::Field)).each do |method|
-                methods << method
-              end
-            end
-            # an override and the method it overrides describe one field
-            seen = [] of String
-            methods = methods.select do |m|
-              n = m.annotation(::GraphQL::Field)["name"] || m.name.id.stringify.camelcase(lower: true)
-              seen.includes?(n) ? false : (seen << n; true)
-            end
-          %}
+          types = ::GraphQL::Internal::SchemaBuilder(self).new(owners)
+          types.define(::Union(self)) do
+            ::GraphQL::Language::ObjectTypeDefinition.new(
+              name: ::GraphQL::Internal::Types.name(::Union(self)),
+              fields: types.fields(::Union(self), self),
+              interfaces: self.class._graphql_interfaces(::Union(self), types),
+              directives: [] of ::GraphQL::Language::Directive,
+              description: self.class._graphql_description,
+            )
+          end
+          types.define(::GraphQL::Introspection::Schema)
+          types.define(::GraphQL::Scalars::String)
+          types.define(::GraphQL::Scalars::Boolean)
+          types.define(::GraphQL::Scalars::Float)
+          types.define(::GraphQL::Scalars::Int)
+          types.define(::GraphQL::Scalars::ID)
+          types.definitions.sort_by!(&.name)
+        end
 
-          {% for method in methods %}
-            %input_values = [] of ::GraphQL::Language::InputValueDefinition
-            {% for arg in method.args %}
-              {% unless arg.restriction.resolve <= ::GraphQL::Context %}
-                {%
-                  ann_args = method.annotation(::GraphQL::Field)["arguments"]
-                  ann_arg = ann_args && ann_args[arg.name.id]
-                %}
-                %input_values << (_graphql_input_def(
-                  {{ arg.restriction.resolve.union_types.find { |t| t != Nil } }},
-                  {{ arg.restriction.resolve.nilable? }},
-                  {{ arg.default_value.is_a?(Nop) ? nil : arg.default_value }},
-                  {{ ann_arg && ann_arg["name"] || arg.name.id.stringify.camelcase(lower: true) }},
-                  {{ ann_arg && ann_arg["description"] || nil }},
-                  {{ ann_arg && ann_arg["deprecated"] || nil }},
-                ))
+        # The following methods belong to the schema, not to this type. They
+        # are here because they refer to types by name, and to constants used in
+        # annotations, which have to be visible from where the code is.
+
+        # :nodoc:
+        def self._graphql_definition(type : T.class, types) : ::GraphQL::Language::TypeDefinition forall T
+          {% begin %}
+            {%
+              exact = T.subclasses.empty? ? (T.abstract? ? T.superclass.subclasses.find { |type| T <= type } : T) : T.subclasses.first.superclass
+              info = exact.annotation(::GraphQL::Object) || exact.annotation(::GraphQL::Interface) || exact.annotation(::GraphQL::Union) ||
+                     exact.annotation(::GraphQL::Enum) || exact.annotation(::GraphQL::InputObject) || exact.annotation(::GraphQL::Scalar)
+            %}
+            name = ::GraphQL::Internal::Types.name(T)
+            description = {% if T.class.has_method?("_graphql_description") %} T._graphql_description {% else %} {{ info["description"] }} {% end %}
+            directives = [] of ::GraphQL::Language::Directive
+
+            {% if exact == @type %}
+              raise "the root type describes itself"
+            {% elsif exact.annotation(::GraphQL::Object) %}
+              ::GraphQL::Language::ObjectTypeDefinition.new(name: name, description: description, directives: directives,
+                fields: types.fields(T), interfaces: _graphql_interfaces(T, types))
+            {% elsif exact.annotation(::GraphQL::Interface) %}
+              _graphql_members(T, types)
+              ::GraphQL::Language::InterfaceTypeDefinition.new(name: name, description: description, directives: directives,
+                fields: _graphql_interface_fields(T, types))
+            {% elsif exact.annotation(::GraphQL::Union) %}
+              ::GraphQL::Language::UnionTypeDefinition.new(name: name, description: description, directives: directives,
+                types: _graphql_members(T, types).sort!.map { |member| ::GraphQL::Language::TypeName.new(name: member) })
+            {% elsif exact.annotation(::GraphQL::InputObject) %}
+              {% unless T.class.has_method?("_graphql_arguments_initialize") %}
+                {% raise "GraphQL: #{T} must inherit GraphQL::BaseInputObject and have an initialize method with a GraphQL::Field annotation" %}
               {% end %}
-            {% end %}
-
-            {% if !object.annotation(::GraphQL::InputObject) %}
-              {% type = method.return_type.resolve %}
-              {% if !(type < ::GraphQL::Context) && type != Nil %}
-                %fields << ::GraphQL::Language::FieldDefinition.new(
-                  name: {{ method.annotation(::GraphQL::Field)["name"] || method.name.id.stringify.camelcase(lower: true) }},
-                  arguments: %input_values.sort{|a, b| a.name <=> b.name },
-                  type: (_graphql_t {{ type.union_types.find { |t| t != Nil } }}, {{ type.nilable? }}),
-                  directives: ::GraphQL::Document._graphql_deprecated({{ method.annotation(::GraphQL::Field)["deprecated"] || nil }}),
-                  description: {{ method.annotation(::GraphQL::Field)["description"] }},
+              ::GraphQL::Language::InputObjectTypeDefinition.new(name: name, description: description, directives: directives,
+                fields: T._graphql_arguments_initialize(types))
+            {% elsif exact.annotation(::GraphQL::Enum) %}
+              values = [] of ::GraphQL::Language::EnumValueDefinition
+              {% for constant in exact.constants %}
+                {% value = info["values"] && info["values"][constant] %}
+                values << ::GraphQL::Language::EnumValueDefinition.new(
+                  name: {{ constant.stringify }},
+                  directives: types.deprecation({{ value && value["deprecated"] }}),
+                  selection: nil,
+                  description: {{ value && value["description"] }},
                 )
               {% end %}
+              ::GraphQL::Language::EnumTypeDefinition.new(name: name, description: description, directives: directives,
+                fvalues: values.sort_by!(&.name))
+            {% else %}
+              {% if url = info["specified_by_url"] %}
+                directives << ::GraphQL::Language::Directive.new(name: "specifiedBy", arguments: [::GraphQL::Language::Argument.new("url", {{ url }})])
+              {% end %}
+              ::GraphQL::Language::ScalarTypeDefinition.new(name: name, description: description, directives: directives)
             {% end %}
           {% end %}
+        end
 
-          {% if object.annotation(::GraphQL::Object) %}
-            {% interface_names = object.ancestors.select(&.annotation(::GraphQL::Interface)).map { |a| a.annotation(::GraphQL::Interface)["name"] || a.name.split("::").last } %}
-            %definitions << ::GraphQL::Language::ObjectTypeDefinition.new(
-              name: {{ object.annotation(::GraphQL::Object)["name"] || object.name.split("::").last }},
-              fields: %fields.sort{|a, b| a.name <=> b.name },
-              interfaces: {{ interface_names.empty? ? "[] of String".id : interface_names }},
-              directives: [] of ::GraphQL::Language::Directive,
-              description: {{ object.annotation(::GraphQL::Object)["description"] }},
-            )
-          {% elsif object.annotation(::GraphQL::Interface) %}
-            %definitions << ::GraphQL::Language::InterfaceTypeDefinition.new(
-              name: {{ object.annotation(::GraphQL::Interface)["name"] || object.name.split("::").last }},
-              fields: %fields.sort{|a, b| a.name <=> b.name },
-              directives: [] of ::GraphQL::Language::Directive,
-              description: {{ object.annotation(::GraphQL::Interface)["description"] }},
-            )
-          {% elsif object.annotation(::GraphQL::InputObject) %}
-            %definitions << ::GraphQL::Language::InputObjectTypeDefinition.new(
-              name: {{ object.annotation(::GraphQL::InputObject)["name"] || object.name.split("::").last }},
-              fields: %input_values,
-              directives: [] of ::GraphQL::Language::Directive,
-              description: {{ object.annotation(::GraphQL::InputObject)["description"] }},
-            )
-          {% else %}
-            {% raise "GraphQL: unknown object type ??? #{object.name}" %}
-          {% end %}
-        {% end %}
-
-        {% for union in unions %}
-          {%
-            members = union.all_subclasses
-            if union.module?
-              union.includers.each do |includer|
-                members << includer
-                includer.all_subclasses.each { |sub| members << sub }
+        # :nodoc:
+        # Describes the fields of the interface `T`. `Internal::Fields` does that
+        # where they are declared, but only for a module that an object type has
+        # made include it. A private one cannot be, and one that nothing
+        # implements has not been. The types and default values of their fields
+        # have to be visible from here.
+        def self._graphql_interface_fields(type : T.class, types) : ::Array(::GraphQL::Language::FieldDefinition) forall T
+          fields = [] of ::GraphQL::Language::FieldDefinition
+          {% begin %}
+            {%
+              methods = [] of Nil
+              ([T] + T.ancestors).each do |owner|
+                if owner.module? && !::GraphQL::Internal::Fields.includers.includes?(owner)
+                  methods = methods + owner.methods.select(&.annotation(::GraphQL::Field))
+                end
               end
-            end
-            member_names = members.select(&.annotation(::GraphQL::Object)).map { |m| m.annotation(::GraphQL::Object)["name"] || m.name.split("::").last }
-            raise "GraphQL: union #{union.name} has no member types" if member_names.empty?
-          %}
-          %definitions << ::GraphQL::Language::UnionTypeDefinition.new(
-            name: {{ union.annotation(::GraphQL::Union)["name"] || union.name.split("::").last }},
-            description: {{ union.annotation(::GraphQL::Union)["description"] }},
-            types: ({{ member_names }}.sort.map { |n| ::GraphQL::Language::TypeName.new(name: n) }),
-            directives: [] of ::GraphQL::Language::Directive,
-          )
-        {% end %}
-
-        {% for e_num in enums %}
-          {% ann_values = e_num.annotation(::GraphQL::Enum)["values"] %}
-          %definitions << ::GraphQL::Language::EnumTypeDefinition.new(
-            name: {{ e_num.annotation(::GraphQL::Enum)["name"] || e_num.name.split("::").last }},
-            description: {{ e_num.annotation(::GraphQL::Enum)["description"] }},
-            fvalues: ([
-              {% for constant in e_num.resolve.constants %}
-              {% ann_value = ann_values && ann_values[constant] %}
-              ::GraphQL::Language::EnumValueDefinition.new(
-                name: {{ constant.stringify }},
-                directives: ::GraphQL::Document._graphql_deprecated({{ ann_value && ann_value["deprecated"] || nil }}),
-                selection: nil,
-                description: {{ ann_value && ann_value["description"] || nil }},
-              ),
+            %}
+            {% for method, m in methods %}
+              {%
+                info = method.annotation(::GraphQL::Field)
+                raise "GraphQL: #{T}##{method.name} must have a return type" if method.return_type.is_a?(Nop)
+              %}
+              arguments = [] of ::GraphQL::Language::InputValueDefinition
+              {% for arg, i in method.args.reject(&.name.empty?) %}
+                {% raise "GraphQL: #{T}##{method.name} args must have type restriction" if arg.restriction.is_a?(Nop) %}
+                {%
+                  type = parse_type("::Union(#{arg.restriction})").resolve
+                  info_for_arg = info["arguments"] && info["arguments"][arg.name.id]
+                %}
+                {% unless type.union_types.any? { |t| t <= ::GraphQL::Context } %}
+                  {% unless arg.default_value.is_a?(Nop) %}
+                    %default{m, i} : {{ arg.restriction }} = {{ arg.default_value }}
+                  {% end %}
+                  arguments << types.argument(
+                    ::Union({{ arg.restriction }}), {{ info_for_arg && info_for_arg["name"] || arg.name.stringify.camelcase(lower: true) }},
+                    {{ info_for_arg && info_for_arg["description"] }}, {{ info_for_arg && info_for_arg["deprecated"] }},
+                    {% unless arg.default_value.is_a?(Nop) %} %default{m, i} {% end %}
+                  )
+                {% end %}
               {% end %}
-          ] of ::GraphQL::Language::EnumValueDefinition).sort {|a, b| a.name <=> b.name },
-            directives: [] of ::GraphQL::Language::Directive,
-          )
-        {% end %}
-
-        {% for scalar in scalars %}
-          %scalar_directives = [] of ::GraphQL::Language::Directive
-          {% if url = scalar.annotation(::GraphQL::Scalar)["specified_by_url"] %}
-            %scalar_directives << ::GraphQL::Language::Directive.new(
-              name: "specifiedBy",
-              arguments: [::GraphQL::Language::Argument.new("url", {{ url }})],
-            )
+              fields << types.field(
+                {{ info["name"] || method.name.stringify.gsub(/[?!]$/, "").camelcase(lower: true) }}, arguments,
+                types.output(::Union({{ method.return_type }})), {{ info["description"] }}, {{ info["deprecated"] }},
+              )
+            {% end %}
           {% end %}
-          %definitions << ::GraphQL::Language::ScalarTypeDefinition.new(
-            name: {{ scalar.annotation(::GraphQL::Scalar)["name"] || scalar.name.split("::").last }},
-            description: {{ scalar.annotation(::GraphQL::Scalar)["description"] }},
-            directives: %scalar_directives
-          )
-        {% end %}
+          fields.concat(types.fields(T)).uniq(&.name).sort_by!(&.name)
+        end
 
-        ::GraphQL::Language::Document.new(%definitions.sort { |a, b| a.name <=> b.name })
-        {% end %}
-      end
+        # :nodoc:
+        # Describes the interfaces of the object type `T` and returns their names.
+        def self._graphql_interfaces(type : T.class, types) : ::Array(::String) forall T
+          names = [] of ::String
+          {% for interface in T.ancestors.select(&.annotation(::GraphQL::Interface)) %}
+            {% global = "::#{interface.name}" %}
+            names << types.define({{ (parse_type(global).resolve? == interface ? global : interface.name.split("::").last).id }}).name
+          {% end %}
+          names.uniq
+        end
+
+        # :nodoc:
+        # Describes the object types of the interface or union `T` and returns
+        # their names. They may have joined it by way of another module.
+        def self._graphql_members(type : T.class, types) : ::Array(::String) forall T
+          names = [] of ::String
+          {% begin %}
+            {%
+              related = [T.subclasses.empty? ? (T.abstract? ? T.superclass.subclasses.find { |type| T <= type } : T) : T.subclasses.first.superclass]
+              # grows while it is gone through
+              related.each do |type|
+                (type.module? ? type.includers : type.subclasses).each do |other|
+                  related << other if other.type_vars.empty? && !related.includes?(other)
+                end
+              end
+              members = related.select(&.annotation(::GraphQL::Object))
+              raise "GraphQL: union #{T} has no member types" if members.empty? && T.annotation(::GraphQL::Union)
+            %}
+            {% for member in members %}
+              {% global = "::#{member.name}" %}
+              names << types.define({{ (parse_type(global).resolve? == member ? global : member.name.split("::").last).id }}).name
+            {% end %}
+          {% end %}
+          names.uniq
+        end
       {% end %}
       {% end %}
     end

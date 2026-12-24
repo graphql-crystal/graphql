@@ -3,6 +3,13 @@ require "./annotations"
 require "./scalar_type"
 
 module GraphQL::Scalars
+  # :nodoc:
+  # Marks the library's own version of `to_json`, which is not called: what it
+  # writes goes straight into the response. An application that reopens a
+  # scalar to replace the method drops the mark with it.
+  annotation BuiltIn
+  end
+
   # Descriptions were taken from Graphql.js
   # https://github.com/graphql/graphql-js/blob/main/src/type/scalars.ts
 
@@ -14,6 +21,7 @@ module GraphQL::Scalars
       new(::String.from_json(string_or_io))
     end
 
+    @[BuiltIn]
     def to_json(builder)
       builder.scalar(@value)
     end
@@ -27,6 +35,7 @@ module GraphQL::Scalars
       new(::Bool.from_json(string_or_io))
     end
 
+    @[BuiltIn]
     def to_json(builder)
       builder.scalar(@value)
     end
@@ -40,6 +49,7 @@ module GraphQL::Scalars
       new(::Int32.from_json(string_or_io))
     end
 
+    @[BuiltIn]
     def to_json(builder)
       builder.scalar(@value)
     end
@@ -53,6 +63,7 @@ module GraphQL::Scalars
       new(::Float64.from_json(string_or_io))
     end
 
+    @[BuiltIn]
     def to_json(builder)
       builder.scalar(@value)
     end
@@ -63,13 +74,15 @@ module GraphQL::Scalars
     include GraphQL::ScalarType
 
     def self.from_json(string_or_io)
-      case raw = JSON::Any.from_json(string_or_io).raw
-      when ::String then new(raw)
-      when ::Int64  then new(raw.to_s)
+      pull = JSON::PullParser.new(string_or_io)
+      case pull.kind
+      when .string? then new(pull.read_string)
+      when .int?    then new(pull.read_raw) # of any size
       else               raise ::GraphQL::TypeError.new("ID must be a String or an Int")
       end
     end
 
+    @[BuiltIn]
     def to_json(builder)
       builder.scalar(@value)
     end
@@ -93,6 +106,7 @@ module GraphQL::Scalars
       end
     end
 
+    @[BuiltIn]
     def to_json(builder)
       builder.scalar(@value.to_s)
     end

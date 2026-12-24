@@ -131,10 +131,11 @@ schema.execute(query, variables, operation_name, context)
 ```
 
 This is the maximum number of fibers a single execution may have running at
-once. When the budget is used up, remaining work runs inline, so a large
-list never fans out into an unbounded number of fibers. Choose a value your
-downstream resources can sustain; resolvers that check out database
-connections should stay below the connection pool size.
+once, including the one that called `execute`. When the budget is used up,
+remaining work runs inline, so a large list never fans out into an unbounded
+number of fibers. Choose a value your downstream resources can sustain;
+resolvers that check out database connections should stay below the connection
+pool size.
 
 ## Complexity
 
@@ -291,7 +292,7 @@ end
 The following scalar values are supported:
 
 - `Int32` <-> `Int`
-- `Float64` <-> `Float`
+- `Float64`, `Float32` <-> `Float`
 - `String` <-> `String`
 - `Bool` <-> `Boolean`
 - `GraphQL::Scalars::ID` <-> `String`
@@ -320,10 +321,9 @@ class ReverseStringScalar < GraphQL::BaseScalar
 end
 ```
 
-A custom scalar's `to_json` is rendered into a buffer, so an exception in it
-only affects that field. The library's built-in scalars are written straight
-into the response instead; if you reopen one of them and its `to_json` raises,
-the enclosing object becomes null and the error is reported there.
+An argument of the scalar's type accepts any value, including lists and
+objects, and `from_json` receives it as JSON text. An exception raised by either
+method is reported for the field it concerns.
 
 ## Interfaces
 
@@ -617,3 +617,6 @@ optional. A nilable type is also considered a optional type.
 The default applies when the client does not send the argument, or sends a
 variable it gave no value. An explicit `null` is not replaced by the default:
 given `limit : Int32? = 10`, the query `posts(limit: null)` passes `nil`.
+
+Default values are part of the schema. If GraphQL has no literal for one, such as
+an input object or infinity, the argument shows as optional without a default.
